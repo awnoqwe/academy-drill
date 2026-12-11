@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-title" content="아페라">
 <title>아페라 시네마 UI 시안</title>
 <meta name="claude:search" content="학원용 학습 앱 아페라의 어두운 스트리밍 서비스풍 화면 시안입니다. 학생이 로그인해 히어로 카드에서 학습 현황을 보고, 가로로 넘기는 단원 포스터를 골라 드릴을 시작합니다. 아래 탭바로 카드, Q&amp;A, 일정, 알림, 설정을 오갑니다.">
-<script>try{var L=JSON.parse(localStorage.getItem('academy-drill-v3'))||{},t={paper:'light',ink:'dark'}[L.theme]||L.theme;if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);if(L.accent)document.documentElement.setAttribute('data-accent',L.accent);if(L.fs==='l'||L.fs==='xl')document.documentElement.setAttribute('data-fs',L.fs)}catch(e){}</script>
+<script>try{var L=JSON.parse(localStorage.getItem('academy-drill-v3'))||{},t={paper:'light',ink:'dark'}[L.theme]||L.theme;document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');document.documentElement.setAttribute('data-accent',L.accent||'blue');if(L.fs==='l'||L.fs==='xl')document.documentElement.setAttribute('data-fs',L.fs)}catch(e){}</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -1255,6 +1255,167 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .ql:active{transform:scale(.98)}
 .ql:first-child{background:var(--cta);border-color:var(--cta);color:#fff}
 .ql:first-child small,.ql:first-child span{color:rgba(255,255,255,.85)}
+
+/* ===================================================================
+   군더더기 정리 (2026-12-11)
+   원칙: 빨강은 '지금 누를 것'과 진행 막대에만. 장식용 빛 번짐·그라데이션·
+   스스로 움직이는 애니메이션은 없앰. 움직임은 누른 것에 대한 대답에만 남김
+   (카드 고름, 정답·오답, 시트 열기, 탭 전환).
+   모서리는 두 단계만: 조작(버튼·입력) 10px, 덩어리(카드·목록) 14px.
+   알약(999px)은 고르는 칩에만.
+   =================================================================== */
+:root{--r-ctl:10px;--r-card:14px}
+
+/* 화면 들어올 때 차례로 떠오르던 것, 숫자 올라가던 것 없앰 */
+#app.enter > *, #app.enter .pcard, #app.enter .dock,
+#app.enter[data-screen="parent"] .weekdots .on i{animation:none!important}
+.nav-bottom .badge{animation:none}
+
+/* 위 막대: 역할·과목 이름은 빨간 알약 대신 그냥 글자 */
+.brand .kick b{background:none;color:var(--ink);padding:0;border-radius:0;font-size:13px;letter-spacing:0}
+.brand .kick{font-weight:500}
+
+/* 로그인: 떠다니는 빛·로고 그림자·버튼 빛 번짐 없앰 */
+.wrap:has(> .login)::before{content:none}
+.login .brand h1 .logo{filter:none}
+.login .btn{box-shadow:none}
+.ql{box-shadow:none}
+
+/* 공통 버튼 */
+.btn{border-radius:var(--r-ctl)}
+.btn:hover:not(:disabled){filter:none}
+.play-btn{box-shadow:none}
+.play-btn:not(:disabled)::after{content:none}
+.fill{background:var(--cta)}
+
+/* 히어로: 상자·빛·고리 대신 글 한 줄 + 막대 + 숫자 셋 */
+.hero{display:flex;flex-direction:column;gap:12px;padding:20px 0 4px;border-radius:0;background:none;box-shadow:none;overflow:visible}
+.hero-h{color:var(--ink);font-size:26px;font-weight:800;line-height:1.3;letter-spacing:-.025em}
+.hero-bar{height:4px;background:var(--track);border-radius:2px;overflow:hidden}
+.hero-bar span{display:block;height:100%;background:var(--cta)}
+.hero-stats{display:flex;gap:28px;margin:0}
+.hero-stats>div{padding:0;background:none;border-radius:0;flex-direction:column-reverse;gap:0}
+.hero-stats dt{font-size:12.5px;color:var(--muted)}
+.hero-stats dd{margin:0;font-size:22px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--ink)}
+.hero-stats dd small{font-size:13px;font-weight:600;color:var(--faint);margin-left:1px}
+.hero-stats .hot{background:none}
+.hero-stats .hot dd{color:var(--omr)}
+@media (min-width:700px){.hero{padding:28px 0 4px}.hero-h{font-size:30px}}
+
+/* 단원 고르기 줄: 이름표는 대문자 자간 없이 */
+.prow-tools .label{letter-spacing:0;font-weight:700;font-size:13px}
+
+/* 포스터: 단색 바탕, 큰 제목이 곧 그림. 그림자·떠오름·유리 이름표 없앰 */
+.pcard{background:var(--tone,#2a2a2e);box-shadow:none;border-radius:var(--r-card);transition:outline-color .15s}
+.pcard::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+@media (hover:hover){.pcard:hover{transform:none;box-shadow:none;filter:brightness(1.12)}}
+.pc-tag{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;left:12px;top:12px;font-weight:600;color:rgba(255,255,255,.62)}
+.pc-body{background:none;padding:0 12px 16px;gap:4px}
+.pc-name{font-size:19px;line-height:1.2;letter-spacing:-.02em}
+.pc-meta{color:rgba(255,255,255,.66)}
+.pc-bar{height:3px;background:rgba(255,255,255,.14)}
+.pc-bar span{border-radius:0}
+
+/* 고른 포스터: 바깥 테두리를 글자색으로 — 밝은·어두운 화면 모두 보임 */
+.pcard[aria-pressed="true"]::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.pcard[aria-pressed="true"]{outline:2.5px solid var(--ink);outline-offset:3px}
+.pc-check{background:var(--ink);color:var(--paper)}
+.prow-track{padding-top:10px;padding-bottom:18px}
+
+/* 시작 버튼 띠 */
+.actions.dock{background:var(--paper);padding-top:10px}
+
+/* 드릴: 단원 꼭지·진행 막대 단순하게 */
+.meta .unit{background:none;padding:0;border-radius:0}
+.verdict{animation:none}
+
+/* 선지 + 제외 버튼: 신문식 세로줄 대신 나란한 상자 둘 */
+.option-row{border-bottom:0;gap:8px;align-items:stretch;margin-bottom:8px}
+.option-row .opt{margin-bottom:0}
+.exclude-btn{border:1px solid var(--rule)!important;border-radius:12px;width:62px;color:var(--faint)}
+.opt.none{font-style:normal}
+/* 못 누르는 버튼은 흐린 빨강 대신 회색 */
+.btn:disabled{background:var(--sheet);border-color:var(--sheet);color:var(--faint);opacity:1}
+
+/* 학부모 '이번 주': 빛 번짐 배너 대신 다른 덩어리와 같은 상자 */
+#app[data-screen="parent"] .lead{color:var(--ink);background:var(--sheet);border:1px solid var(--glass-line);border-radius:var(--r-card);box-shadow:none}
+#app[data-screen="parent"] .lead::after{content:none}
+#app[data-screen="parent"] .lead .label{color:var(--muted);letter-spacing:0}
+#app[data-screen="parent"] .lead-head{color:var(--ink)}
+#app[data-screen="parent"] .lead-deck{color:var(--muted)}
+#app[data-screen="parent"] .weekdots span{color:var(--muted)}
+#app[data-screen="parent"] .weekdots i{background:var(--track);border-radius:6px}
+#app[data-screen="parent"] .weekdots .on i{box-shadow:none}
+#app[data-screen="parent"] .weekdots .today{color:var(--ink)}
+#app[data-screen="parent"] .weekdots .today i{outline-color:var(--ink)}
+#app[data-screen="parent"] .streak{color:var(--muted)}
+#app[data-screen="parent"] .streak b{color:var(--ink)}
+/* 선생님 한마디: 장식 따옴표 대신 왼쪽 선 */
+#app[data-screen="parent"] .pq{padding:14px 16px;border-left:3px solid var(--cta)}
+#app[data-screen="parent"] .pq::before{content:none}
+
+/* 이름표 자간 */
+.label,.hero-kick{letter-spacing:0}
+/* ===== 레이아웃: 극장 홈 (기능·문구는 그대로, 모양만) ===== */
+:root[data-accent="blue"]{--cta:#2f6fd6; --cta-ink:#ffffff; --omr:#2f6fd6; --new:#2f6fd6; --omr-soft:#e3ebfb}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"])[data-accent="blue"]{--cta:#3d7bff; --cta-ink:#ffffff; --omr:#7fa6ff; --new:#7fa6ff; --omr-soft:#14213d}}
+:root[data-theme="dark"][data-accent="blue"]{--cta:#3d7bff; --cta-ink:#ffffff; --omr:#7fa6ff; --new:#7fa6ff; --omr-soft:#14213d}
+.hero.has-art{position:relative;margin-inline:-18px;padding:clamp(220px,62vw,340px) 18px 4px;overflow:hidden;isolation:isolate}
+.hero-art{position:absolute;inset:0 0 auto 0;aspect-ratio:13/10;max-height:400px;z-index:-1}
+.hero-art svg,.pc-art svg{width:100%;height:100%;display:block}
+.hero-art::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--paper) 2%,color-mix(in srgb,var(--paper) 55%,transparent) 30%,transparent 60%)}
+.hero.has-art .hero-h{color:var(--ink)}
+.pc-art{position:absolute;inset:0 0 auto 0;height:64%;writing-mode:horizontal-tb;font-size:inherit;color:inherit;z-index:0}
+.pc-art::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--tone,#2a2a2e) 0%,transparent 45%)}
+.pcard{overflow:hidden}
+.pcard>:not(.pc-art){z-index:1}
+/* 카드 탭: 오늘 카드 공부 버튼을 탭바 위에 고정 (드릴 탭 시작 버튼과 같은 자리) */
+#app .play-btn[data-fstudy="all"]{position:fixed;z-index:35;left:50%;transform:translateX(-50%);width:min(calc(100% - 36px),604px);bottom:calc(70px + 6px + env(safe-area-inset-bottom,0px));margin:0}
+#app .play-btn[data-fstudy="all"]:active{transform:translateX(-50%) scale(.98)}
+#app:has(.play-btn[data-fstudy="all"])::after{content:"";position:fixed;z-index:34;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));height:92px;background:linear-gradient(to top,var(--paper) 72%,transparent);pointer-events:none}
+/* 오늘 탭 */
+.td{display:flex;flex-direction:column;gap:28px;padding-top:4px}
+.td-date{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.td-sec{display:flex;flex-direction:column;gap:10px}
+.td-h{margin:0;font-size:13px;font-weight:700;color:var(--muted);display:flex;justify-content:space-between;align-items:baseline}
+.td-h span{font-weight:600;color:var(--faint)}
+.td-empty{margin:0;padding:16px;border-radius:16px;background:var(--sheet)}
+.td-lessons{list-style:none;margin:0;padding:0;border-radius:16px;background:var(--sheet);overflow:hidden}
+.td-lessons li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;align-items:center;padding:14px 16px;border-top:1px solid var(--rule)}
+.td-lessons li:first-child{border-top:0}
+.td-lessons b{font-size:15.5px;font-weight:700}
+.td-time{display:flex;flex-direction:column;font-weight:800;font-size:15px;line-height:1.25;font-variant-numeric:tabular-nums}
+.td-time small{font-size:11.5px;font-weight:500;color:var(--faint)}
+.td-lessons li.past{opacity:.4}
+.td-lessons li.now{box-shadow:inset 3px 0 0 var(--cta)}
+.td-lessons li.now .td-time{color:var(--cta)}
+.td-list{border-radius:16px;background:var(--sheet);overflow:hidden}
+.td-item{display:flex;align-items:center;border-top:1px solid var(--rule)}
+.td-item:first-child{border-top:0}
+.td-main{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:17px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.td-main:active{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.td-kind{font-size:12.5px;font-weight:700;color:var(--omr)}
+.td-t{font-size:15.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-due{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.td-due.late{color:var(--bad)}
+.td-check{flex:none;width:34px;height:34px;margin-right:14px;border-radius:50%;border:1.5px solid var(--rule-strong);background:none;color:var(--faint);display:grid;place-items:center;cursor:pointer;padding:0}
+.td-check:active{background:var(--cta);border-color:var(--cta);color:#fff}
+.td-exam{display:flex;align-items:center;gap:12px;width:100%;padding:18px 16px;border:0;border-radius:16px;background:var(--sheet);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.td-exam span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:15.5px;font-weight:700}
+.td-exam small{font-size:12.5px;font-weight:500;color:var(--muted)}
+.td-exam b{font-size:30px;font-weight:900;letter-spacing:-.02em;color:var(--cta);font-variant-numeric:tabular-nums}
+.td :focus-visible{outline:2px solid var(--cta);outline-offset:-2px}
+/* 4탭 + 오른쪽 위 아이콘 */
+.top-ic{display:flex;align-items:center;gap:2px;margin-left:8px;margin-right:-8px}
+.top-btn{position:relative;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0}
+.top-btn svg{width:22px;height:22px}
+.top-btn[aria-pressed="true"]{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.top-btn .badge{position:absolute;top:3px;right:2px}
+.study-seg{margin-bottom:4px}
+.study-seg button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.study-seg .badge{position:static}
+.page-h{margin:4px 0 0;font-size:26px;font-weight:800;letter-spacing:-.02em}
+
 </style>
 
 <div class="wrap" id="app"></div>
@@ -1268,7 +1429,7 @@ const SUPA_KEY = 'sb_publishable_WLWjr79mYUz8JabhObSfyg_obGlRn4l';
 const DEMO = !SUPA_URL;
 const DEMO_CODE = '0000', DEMO_PW = 'teacher';
 const GRADES = ['중1','중2','중3','고1','고2','고3'];
-const TABS = [{id:'kor', name:'드릴'}, {id:'flash', name:'카드'}, {id:'qna', name:'Q&A'}, {id:'schedule',name:'일정'}, {id:'notice',name:'알림'}, {id:'settings',name:'설정'}];
+const TABS = [{id:'today', name:'오늘'}, {id:'kor', name:'드릴'}, {id:'flash', name:'카드'}, {id:'qna', name:'Q&A'}, {id:'schedule',name:'일정'}, {id:'notice',name:'알림'}, {id:'settings',name:'설정'}];
 const UNITS = [
   {id:'read', subj:'kor', name:'비문학 독해', tag:'독해'},
   {id:'lit',  subj:'kor', name:'문학', tag:'문학'},
@@ -1364,9 +1525,9 @@ const esc = s => String(s).replace(/[&<>"']/g, ch=>({'&':'&amp;','<':'&lt;','>':
 const unitName = id => (UNITS.find(u=>u.id===id)||{name:id}).name;
 const MARK = {ok:['O','o','맞힘'], wrong:['X','x','틀림'], unknown:['?','x','모름'], missing:['△','m','선지에 없음']};
 const MODES = [{id:'light',name:'라이트',bg:'#ffffff',ink:'#121212'},{id:'dark',name:'다크',bg:'#121212',ink:'#f1f1ee'}];
-const ACCENTS = [{id:'red',name:'빨강',light:'#c4161c',dark:'#d62828'},{id:'black',name:'검정',light:'#121212',dark:'#f1f1ee'},{id:'navy',name:'네이비',light:'#1b3a6b',dark:'#3d6db3'},{id:'magenta',name:'마젠타',light:'#b0127a',dark:'#c22a8b'},{id:'coral',name:'코랄',light:'#c4442c',dark:'#ff7a5c'},{id:'khaki',name:'카키',light:'#6e6534',dark:'#c9bb7a'},{id:'brown',name:'갈색',light:'#7a4a2a',dark:'#c08a5f'},{id:'teal',name:'청록',light:'#0b6f6a',dark:'#2bb3a8'}];
-const themeId = () => { const t=loc().theme; const m=({paper:'light',ink:'dark'})[t]||t; return m==='light'||m==='dark' ? m : 'auto'; };
-const accentId = () => ACCENTS.some(a=>a.id===loc().accent) ? loc().accent : 'red';
+const ACCENTS = [{id:'blue',name:'파랑',light:'#2f6fd6',dark:'#3d7bff'},{id:'red',name:'빨강',light:'#c4161c',dark:'#d62828'},{id:'black',name:'검정',light:'#121212',dark:'#f1f1ee'},{id:'navy',name:'네이비',light:'#1b3a6b',dark:'#3d6db3'},{id:'magenta',name:'마젠타',light:'#b0127a',dark:'#c22a8b'},{id:'coral',name:'코랄',light:'#c4442c',dark:'#ff7a5c'},{id:'khaki',name:'카키',light:'#6e6534',dark:'#c9bb7a'},{id:'brown',name:'갈색',light:'#7a4a2a',dark:'#c08a5f'},{id:'teal',name:'청록',light:'#0b6f6a',dark:'#2bb3a8'}];
+const themeId = () => { const t=loc().theme; const m=({paper:'light',ink:'dark'})[t]||t; return m==='light'||m==='dark' ? m : 'dark'; };
+const accentId = () => ACCENTS.some(a=>a.id===loc().accent) ? loc().accent : 'blue';
 const darkNow = () => themeId()==='dark' || (themeId()==='auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
 
 /* ===== 기기 저장 (테마, 마지막 입장 정보, 데모 데이터) ===== */
@@ -1617,7 +1778,7 @@ function demoMerge(from, into){
 const S = {screen:'entry', me:null, code:'', grade:'중1', picked:new Set(), size:5,
   set:[], idx:0, phase:'think', sel:new Set(), excluded:new Set(), results:[], combo:0, best:0, retryIds:new Set(),
   admin:null, gradeFilter:'전체', view:null, err:'', busy:false, saveFail:false, form:{code:'',nick:'',phone:'',email:'',q:''},
-  tab:'kor', news:'schedule', qna:null, qnaErr:'', qnaCard:null, qnaMine:false, adminTab:'stu', ans:{}, confirmDel:null, toast:''};
+  tab:'today', news:'schedule', qna:null, qnaErr:'', qnaCard:null, qnaMine:false, adminTab:'stu', ans:{}, confirmDel:null, toast:''};
 const app = document.getElementById('app');
 function applyTheme(){ const r=document.documentElement, t=themeId(), a=accentId(); if(t==='auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
   if(a==='red') r.removeAttribute('data-accent'); else r.setAttribute('data-accent', a);
@@ -1636,9 +1797,6 @@ function render(){
   app.classList.remove('enter'); if(_enter){ void app.offsetWidth; app.classList.add('enter'); }
   app.querySelectorAll('[data-row]').forEach(r=>{ if(_scroll[r.dataset.row]!=null) r.scrollLeft=_scroll[r.dataset.row]; });
   if(S._pop){ app.querySelectorAll(`[data-unit="${S._pop}"]`).forEach(b=>b.classList.add('pop')); S._pop=null; }
-  if(_enter && !matchMedia('(prefers-reduced-motion: reduce)').matches) app.querySelectorAll('[data-count]').forEach(el=>{
-    const to=+el.dataset.count; if(!to) return; const t0=performance.now(), d=700;
-    const f=t=>{ const k=Math.min(1,(t-t0)/d), e=1-Math.pow(1-k,3); el.textContent=Math.round(to*e); if(k<1) requestAnimationFrame(f); }; el.textContent='0'; requestAnimationFrame(f); });
   app.querySelectorAll('[data-modepick]').forEach(b=>b.onclick=()=>{ loc().theme=b.dataset.modepick; saveLoc(); applyTheme(); render(); });
   app.querySelectorAll('[data-accentpick]').forEach(b=>b.onclick=()=>{ loc().accent=b.dataset.accentpick; saveLoc(); applyTheme(); render(); });
   bind(); bindSchedule(); bindFlash(); bindTTBoard(); bindTTWeek(); bindCfg();
@@ -1734,6 +1892,8 @@ const helpSheet = () => { const h=S.helpOpen&&HELP[S.helpOpen]; return h ? `<div
 /* --- 넷플릭스식 홈 조각 --- */
 const _ico = d => `<svg class="ni" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const NAV_ICON = {
+  study: _ico('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>'),
+  today: _ico('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/>'),
   kor: _ico('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
   flash: _ico('<rect x="3" y="6" width="14" height="15" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'),
   qna: _ico('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
@@ -1743,20 +1903,39 @@ const NAV_ICON = {
 };
 const PLAY_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
 const unitHue = id => { let h=0; for(const ch of String(id)) h=(h*31+ch.charCodeAt(0))%360; return h; };
-function heroBlock(st, seen, mature, q, total){
+/* 포스터 바탕: 무지개 그라데이션 대신 정해 둔 단색 다섯 개. 같은 영역은 늘 같은 색 */
+const TONES = ['#3b2a24','#24303b','#2b3526','#352536','#3a3324'];
+const TAG_TONE = {'독해':0,'비문학':0,'문학':1,'문법':2,'화법':3,'작문':3,'화작':3,'매체':4,'언매':4};
+const unitTone = u => TONES[TAG_TONE[u.tag] ?? unitHue(u.tag||u.id) % TONES.length];
+/* --- 단원 포스터 그림 --- */
+let artSeq = 0;
+function unitArt(id){
+  const k = ++artSeq;
+  if(id==='lit') return `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4a45"/><stop offset="1" stop-color="#7fa89a"/></linearGradient></defs><rect width="390" height="300" fill="url(#sky${k})"/><circle cx="292" cy="78" r="26" fill="#f1efe2"/><path d="M0 170 L60 110 L110 140 L170 90 L240 150 L290 120 L390 170 V300 H0z" fill="#4f7d72"/><path d="M0 210 L50 160 L120 195 L190 140 L260 195 L330 160 L390 195 V300 H0z" fill="#2f5d55"/><path d="M0 250 L80 200 L150 235 L230 190 L310 235 L390 215 V300 H0z" fill="#163a36"/></svg>`;
+  if(id==='gram') return `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="390" height="300" fill="#16261a"/><text x="34" y="96" font-family="Pretendard Variable,Pretendard,sans-serif" font-weight="900" font-size="78" letter-spacing="-4" fill="#e3efd9">국물</text><path d="M74 112 V146 M61 133 L74 146 L87 133" fill="none" stroke="#7fa98a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="222" font-family="Pretendard Variable,Pretendard,sans-serif" font-weight="900" font-size="78" letter-spacing="-4" fill="#ffd166">[궁물]</text></svg>`;
+  return `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="390" height="300" fill="#2e2117"/>${[0,1,2,3,4,5,6].map(i=>`<rect x="34" y="${44+i*30}" width="${[300,322,270,312,290,236,180][i]}" height="10" rx="5" fill="#d9a77a" opacity="${i===3?0:.32}"/>`).join('')}<rect x="30" y="126" width="320" height="22" rx="4" fill="#ffd166" opacity=".9"/><rect x="34" y="134" width="312" height="10" rx="5" fill="#2e2117" opacity=".55"/></svg>`;
+}
+function heroBlock(st, seen, mature, q, total, artId){
   const pct = total ? Math.round(seen/total*100) : 0;
-  const head = q ? `막혔던 <em>${q}문제</em>가<br>다시 기다리고 있어요` : seen ? `${esc(st.nick)}님,<br>오늘도 한 세트 달려 볼까요?` : `${esc(st.nick)}님,<br>첫 세트를 시작해 볼까요?`;
-  return `<section class="hero" aria-label="학습 현황">
-    <span class="hero-blob" aria-hidden="true"></span><span class="hero-blob b2" aria-hidden="true"></span>
-    <div class="hero-main"><span class="hero-kick">오늘의 드릴 · ${st.grade}</span><h2 class="hero-h">${head}</h2></div>
-    <div class="hero-ring" style="--p:${pct}"><b><span data-count="${pct}">${pct}</span>%</b><small>전체 진도</small></div>
-    <div class="hero-stats">
-      <div><b data-count="${seen}">${seen}</b><small>푼 문제 / ${total}</small></div>
-      <div><b data-count="${mature}">${mature}</b><small>익힘</small></div>
-      <div class="${q?'hot':''}"><b data-count="${q}">${q}</b><small>재출제</small></div>
-    </div>
-    <div class="hero-acts"><button class="hbtn solid" data-q="${q||seen?'weak':'all'}">${q||seen?'약한 단원 고르기':'전체 단원 고르기'}</button><button class="hbtn ghost" data-q="new">안 푼 단원</button></div>
+  // 응원 문구 대신 지금 상태를 사실대로 한 줄로
+  const head = q ? `다시 풀 문제가 ${q}개 있어요`
+    : !seen ? `아직 푼 문제가 없어요`
+    : seen < total ? `${total}문제 중 ${seen}문제를 풀었어요`
+    : `${total}문제를 모두 풀어 봤어요`;
+  return `<section class="hero${artId?' has-art':''}" aria-label="학습 현황">${artId?`<div class="hero-art">${unitArt(artId)}</div>`:''}
+    <h2 class="hero-h">${head}</h2>
+    <div class="hero-bar" role="progressbar" aria-label="푼 문제" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+    <dl class="hero-stats">
+      <div><dt>푼 문제</dt><dd>${seen}<small>/${total}</small></dd></div>
+      <div><dt>익힘</dt><dd>${mature}</dd></div>
+      <div class="${q?'hot':''}"><dt>다시 풀 문제</dt><dd>${q}</dd></div>
+    </dl>
   </section>`;
+}
+function leadUnit(st, units){ // 포스터 줄 맨 앞 단원 (화면 표시용)
+  const s = u => unitStats(st,u.id);
+  const u = units.find(u=>s(u).seen && s(u).seen<s(u).total) || units.find(u=>!s(u).seen) || units[0];
+  return u ? u.id : '';
 }
 function unitRows(st, units){
   const withS = units.map(u=>({u, s:unitStats(st,u.id)}));
@@ -1766,19 +1945,69 @@ function unitRows(st, units){
     ['다 풀어 본 단원', withS.filter(x=>x.s.total && x.s.seen>=x.s.total)]
   ].filter(g=>g[1].length);
   return groups.map(([title, list], gi)=>`<section class="prow"><h2 class="prow-h">${title}<span>${list.length}</span></h2>
-    <div class="prow-track" data-row="${gi}">${list.map(({u,s},i)=>`<button class="pcard" data-unit="${u.id}" aria-pressed="${S.picked.has(u.id)}" style="--h:${unitHue(u.id)};--i:${i}">
-      <span class="pc-art" aria-hidden="true">${esc(u.tag)}</span>
+    <div class="prow-track" data-row="${gi}">${list.map(({u,s},i)=>`<button class="pcard" data-unit="${u.id}" aria-pressed="${S.picked.has(u.id)}" style="--tone:${unitTone(u)};--i:${i}">
+      <span class="pc-art">${unitArt(u.id)}</span>
       <span class="pc-tag">${esc(u.tag)}</span>
       <span class="pc-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="pc-body"><b class="pc-name">${esc(u.name)}</b>
-      <span class="pc-meta">${s.seen?`${s.seen}/${s.total}문제 · 익힘 ${s.maturePct}%`:`${s.total}문제`}</span></span>
+      <span class="pc-meta">${s.seen?`${s.seen}/${s.total}문제, 익힘 ${s.maturePct}%`:`${s.total}문제`}</span></span>
       <span class="pc-bar"><span style="width:${s.seenPct}%"></span></span>
     </button>`).join('')}</div></section>`).join('');
 }
 
 /* --- 홈: 단원 고르기 --- */
+/* --- 학생: 오늘 (시간표·숙제·카드·시험을 한 화면에) --- */
+const TD_CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const TD_CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function vTodayTab(){
+  const st=S.me, now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const date=`${now.getMonth()+1}월 ${now.getDate()}일 ${WEEK[(now.getDay()+6)%7]}요일`;
+  // 오늘 수업
+  let lessons;
+  if(TT.owner!==st.id||TT.status==='idle'||TT.status==='loading') lessons='<p class="note">시간표를 불러오는 중…</p>';
+  else {
+    const r = TT.status==='ready'&&TT.class ? myLessons(TT.timetables||[], now, {grade:TT.grade, school:TT.school}) : {t:null, lessons:[]};
+    lessons = r.lessons.length ? `${r.t?.kind==='dated'?`<p class="tt-flag">${esc(r.t.title||'변동 시간표')} · ${ttWhen(r.t)}</p>`:''}<ol class="td-lessons">${r.lessons.map(l=>`<li class="${l.end<=hm?'past':l.start<=hm?'now':''}"><span class="td-time">${esc(l.start)}<small>~${esc(l.end)}</small></span><b>${esc(l.text)}</b></li>`).join('')}</ol>`
+      : '<p class="note td-empty">오늘은 시간표가 없어요.</p>';
+  }
+  // 해야 할 것
+  const hwReady = HW.owner===st.id && HW.status==='ready';
+  const hw = hwReady ? HW.list.filter(h=>!h.done_at).sort((a,b)=>a.due.localeCompare(b.due)) : [];
+  const cards = flTodayTotal();
+  const mine = gradeCards(st.grade), q = st.queue.filter(id=>mine.some(c=>c.id===id)).length;
+  const seen = mine.filter(c=>st.cards[c.id]?.seen).length;
+  const rows = [
+    ...hw.map(h=>`<div class="td-item"><button class="td-main" ${h.link?`data-hwgo="${esc(h.id)}"`:'data-tab="schedule"'}><span class="td-kind">숙제</span><span class="td-t">${esc(h.title)}</span><span class="td-due ${hwDday(h.due)<0?'late':''}">${hwWhen(h.due)}</span></button><button class="td-check" data-hwdone="${esc(h.id)}" data-v="1" aria-label="${esc(h.title)} 다 했어요">${TD_CHECK}</button></div>`),
+    cards ? `<div class="td-item"><button class="td-main" data-fstudy="all"><span class="td-kind">카드</span><span class="td-t">오늘 카드 ${cards}장</span><span class="td-due">${TD_CHEV}</span></button></div>` : '',
+    q ? `<div class="td-item"><button class="td-main" data-tab="kor"><span class="td-kind">드릴</span><span class="td-t">다시 풀 문제 ${q}개</span><span class="td-due">${TD_CHEV}</span></button></div>` : ''
+  ].filter(Boolean);
+  const todo = rows.length ? `<div class="td-list">${rows.join('')}</div>`
+    : `<p class="note td-empty">${hwReady||HW.status!=='loading'?'남은 숙제가 없어요.':'숙제를 불러오는 중…'}</p>`;
+  // 시험
+  const ex = scheduleVisible().filter(e=>e.type==='exam').map(e=>({e, d:hwDday(e.date)})).filter(x=>x.d>=0).sort((a,b)=>a.d-b.d)[0];
+  return `<div class="td">
+    <h2 class="td-date">${date}</h2>
+    <section class="td-sec"><h3 class="td-h">오늘 수업${TT.class?`<span>${esc(TT.class)}</span>`:''}</h3>${lessons}</section>
+    <section class="td-sec"><h3 class="td-h">해야 할 것${hw.length?`<span>숙제 ${hw.length}개 남음</span>`:''}</h3>${todo}</section>
+    ${ex?`<section class="td-sec"><h3 class="td-h">시험</h3><button class="td-exam" data-tab="schedule"><span>${esc(ex.e.title)}<small>${esc(ex.e.date)}</small></span><b>${ex.d?'D-'+ex.d:'당일'}</b></button></section>`:''}
+    ${(()=>{ const un=scheduleUnread().slice().sort((a,b)=>b.created-a.created); return un.length?`<section class="td-sec"><h3 class="td-h">새 소식 ${un.length}개</h3><div class="td-list">${un.slice(0,2).map(e=>`<div class="td-item"><button class="td-main" data-news-go="notice"><span class="td-kind">${e.type==='exam'?'시험':'학원'}</span><span class="td-t">${esc(e.title)}</span><span class="td-due">${TD_CHEV}</span></button></div>`).join('')}</div></section>`:''; })()}
+    <section class="td-sec"><div class="td-list"><div class="td-item"><button class="td-main" data-tab="kor"><span class="td-kind">드릴</span><span class="td-t">단원 골라 풀기</span><span class="td-due">푼 문제 ${seen}/${mine.length} ${TD_CHEV}</span></button></div></div></section>
+  </div>`;
+}
+/* --- 학생 탭 4개: 오늘 · 공부(드릴|카드) · 일정 · Q&A / 알림·설정은 오른쪽 위 --- */
+const NAV4 = [{id:'today',name:'오늘'},{id:'study',name:'공부',tabs:['kor','flash']},{id:'schedule',name:'일정'},{id:'qna',name:'Q&A'}];
+function nav4(){
+  if(S.tab==='kor'||S.tab==='flash') S.studyTab=S.tab;
+  return `<div class="tabs nav-bottom" role="tablist" style="--n:${NAV4.length}">${NAV4.map(t=>{
+    const on=(t.tabs||[t.id]).includes(S.tab), go=t.id==='study'?(S.studyTab||'kor'):t.id;
+    const badge=t.id==='study'?flTodayTotal():t.id==='schedule'?hwTodo():0;
+    return `<button role="tab" data-tab="${go}" aria-selected="${on}">${NAV_ICON[t.id]||''}<span class="nv">${t.name}</span>${badge?`<span class="badge">${badge}</span>`:''}</button>`;
+  }).join('')}</div>`;
+}
+const studySeg = () => `<div class="seg full study-seg" style="--n:2">${[['kor','드릴',0],['flash','카드',flTodayTotal()]].map(([id,n,c])=>`<button data-tab="${id}" aria-pressed="${S.tab===id}">${n}${c?`<span class="badge">${c}</span>`:''}</button>`).join('')}</div>`;
+const topIcons = head => head.replace(/<\/header>$/, `<div class="top-ic"><button class="top-btn" data-tab="notice" aria-label="알림${scheduleUnread().length?' '+scheduleUnread().length+'개':''}" aria-pressed="${S.tab==='notice'}">${NAV_ICON.notice}${scheduleUnread().length?`<span class="badge">${scheduleUnread().length}</span>`:''}</button><button class="top-btn" data-tab="settings" aria-label="설정" aria-pressed="${S.tab==='settings'}">${GEAR}</button></div></header>`);
 function vHome(){
-  if(S.tab==='home'||S.tab==='news'){ S.tab = S.tab==='news' ? S.news : 'kor'; }
+  if(S.tab==='home'||S.tab==='news'){ S.tab = S.tab==='news' ? S.news : 'today'; }
   const st = S.me, mine = gradeCards(st.grade);
   const seen = mine.filter(c=>st.cards[c.id]?.seen).length;
   const mature = UNITS.reduce((a,u)=>a+unitStats(st,u.id).mature,0);
@@ -1786,10 +2015,10 @@ function vHome(){
   const tabUnits = gradeUnits(st.grade,'kor');
   const pool = mine.filter(c=>S.picked.has(c.unit));
   const n = S.size ? Math.min(S.size, pool.length) : pool.length;
-  return `${masthead(esc(st.nick)+' · '+st.grade)}
+  return `${topIcons(masthead(esc(st.nick)+' '+st.grade))}
   ${S.offline?'<p class="offline" role="status"><b>오프라인</b> 기기에 저장된 문제로 열었어요. 푼 기록은 인터넷이 연결되면 저장돼요.</p>':''}
-  <div class="tabs nav-bottom" role="tablist" style="--n:${TABS.length}">${TABS.map(t=>`<button role="tab" data-tab="${t.id}" aria-selected="${S.tab===t.id}">${NAV_ICON[t.id]||''}<span class="nv">${t.name}</span>${t.id==='notice'&&scheduleUnread().length?`<span class="badge">${scheduleUnread().length}</span>`:''}${t.id==='schedule'&&hwTodo()?`<span class="badge">${hwTodo()}</span>`:''}${t.id==='flash'&&flTodayTotal()?`<span class="badge">${flTodayTotal()}</span>`:''}</button>`).join('')}</div>
-  ${S.tab==='flash' ? vFlashHome() : S.tab==='settings' ? vSettings() : S.tab==='schedule' ? vSchedule() : S.tab==='notice' ? vNotice() : S.tab==='qna' ? vQna() : `${heroBlock(st, seen, mature, q, mine.length)}
+  ${nav4()}
+  ${(S.tab==='kor'||S.tab==='flash')?studySeg():S.tab==='notice'?'<h2 class="page-h">알림</h2>':S.tab==='settings'?'<h2 class="page-h">설정</h2>':''}${S.tab==='today' ? vTodayTab() : S.tab==='flash' ? vFlashHome() : S.tab==='settings' ? vSettings() : S.tab==='schedule' ? vSchedule() : S.tab==='notice' ? vNotice() : S.tab==='qna' ? vQna() : `${heroBlock(st, seen, mature, q, mine.length, leadUnit(st, tabUnits))}
   ${tabUnits.length?`<div class="prow-tools"><span class="label">단원 고르기</span><span>
     <button class="chip-q" data-q="weak">약한 단원</button><button class="chip-q" data-q="new">안 푼 단원</button><button class="chip-q" data-q="all">전체</button>${S.picked.size?'<button class="chip-q" data-q="none">해제</button>':''}</span></div>
   ${unitRows(st, tabUnits)}
@@ -1797,7 +2026,7 @@ function vHome(){
     <div class="seg full" style="--n:3">${[5,10,0].map(k=>`<button data-size="${k}" aria-pressed="${S.size===k}">${k?k+'문제':'전체'}</button>`).join('')}</div></section>`
   :`<p class="lede" style="padding:18px 0;border-bottom:1px solid var(--rule)">${st.grade} 국어 문제는 아직 준비 중이에요. 선생님이 곧 올려 줄 거예요.</p>`}`}
   <div class="actions${S.tab==='kor'?' dock':''}">
-    ${S.tab==='kor'?`<p class="dock-note">${S.picked.size?`<b>${S.picked.size}개 단원</b> · ${pool.length}문제 중 ${n}문제`:'위에서 단원을 골라 주세요'}</p><button class="btn play-btn" data-act="start" ${pool.length?'':'disabled'}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>시작 · ${n}문제</button>`:''}
+    ${S.tab==='kor'?`<p class="dock-note">${S.picked.size?`<b>${S.picked.size}개 단원</b>에서 ${n}문제 (전체 ${pool.length}문제)`:'위에서 단원을 골라 주세요'}</p><button class="btn play-btn" data-act="start" ${pool.length?'':'disabled'}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>${n}문제 시작</button>`:''}
     ${q&&S.tab==='kor'?`<p class="selnote" style="text-align:center">지난 세트에서 막힌 <b style="color:var(--omr)">${q}</b>문제가 먼저 나와요</p>`:''}
     ${S.saveFail&&!S.offline?'<p class="err" style="text-align:center">기록 저장이 안 됐어요. 인터넷이 연결되면 다음 문제에서 다시 저장해요.</p>':''}
     ${demoBanner()}
@@ -2440,7 +2669,7 @@ function vFlashHome(){
   <div class="decks">${FC.decks.map(d=>{const c=flCounts([d.id]), n=FC.cards.filter(x=>x.deck_id===d.id).length;return `<div class="deck">
     <div><b>${esc(d.name)}</b><span class="fc-counts"><span class="c-new">새 ${c.nw}</span><span class="c-lrn">학습 ${c.lrn}</span><span class="c-rev">복습 ${c.rev}</span><span class="dim">· ${n}장</span></span></div>
     <div class="acts"><button class="btn sm" data-fstudy="${esc(d.id)}" ${c.nw+c.lrn+c.rev?'':'disabled'}>공부</button><button class="btn sm alt" data-fcram="${esc(d.id)}" ${n?'':'disabled'}>몰아보기</button></div></div>`;}).join('')}</div>
-  <button class="btn play-btn" data-fstudy="all" ${total?'':'disabled'}>${total?PLAY_SVG+'오늘 카드 공부 · '+total+'장':later?'다음 카드는 '+later+'분 뒤에 나와요':'오늘 카드를 다 했어요'}</button>
+  <button class="btn play-btn" data-fstudy="all" ${total?'':'disabled'}>${total?PLAY_SVG+'오늘 카드 '+total+'장 공부':later?'다음 카드는 '+later+'분 뒤에 나와요':'오늘 카드를 다 했어요'}</button>
   ${FC.saveFail||pend?`<p class="err">${FC.saveFail==='expired'?'기록 '+pend+'개가 저장을 기다리고 있어요. 나갔다가 다시 입장하면 저장돼요.':FC.saveFail?'기록 '+pend+'개를 아직 저장하지 못했어요. 인터넷이 연결되면 다음 카드에서 다시 저장해요.':'기록 '+pend+'개 저장 중…'}</p>`:''}
   `;
 }
