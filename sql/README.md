@@ -1,5 +1,12 @@
 # 아페라 서버 설정
 
+## 2026-12-19 추가: PDF → AI 드릴 (`drill_pdf.sql` · 서버 함수 `drill-pdf`)
+
+- `drill_pdf.sql` — 학원별 하루 AI 사용 횟수 표(이미 Supabase에 적용함).
+- 서버 함수 `drill-pdf` — 이미 배포함. **AI 키만 넣으면 동작합니다.**
+  Supabase > Edge Functions > Secrets 에 `ANTHROPIC_API_KEY` = (console.anthropic.com에서 만든 키)를 추가하세요.
+  선택: `ANTHROPIC_MODEL`(기본 claude-sonnet-5-5), `DRILL_PDF_DAILY`(학원별 하루 횟수, 기본 30), `ALLOWED_ORIGINS`(직접 연결한 도메인, 쉼표로 구분 · vercel.app·github.io는 이미 허용).
+
 ## 2026-11-09 추가: `flash_progress.sql`
 
 `apera_v2.sql`을 이미 실행한 곳은 아래 두 파일 다음에 이 파일도 한 번 실행하세요(다시 실행해도 안전).

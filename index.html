@@ -5800,7 +5800,26 @@ function vAdminDrill(){
   const dg=GRADES.includes(S.drg)?S.drg:(GRADES.find(x=>all.some(c=>gl(c).includes(x)))||GRADES[0]); S.drgCur=dg;
   const inG=c=>gl(c).includes(dg);
   const gradeTabs=`<section style="display:flex;flex-direction:column;gap:8px"><span class="label">학년</span><div class="seg full" style="--n:${GRADES.length}">${GRADES.map(x=>`<button type="button" data-drg="${x}" aria-pressed="${x===dg}">${x}</button>`).join('')}</div></section>`;
-  const adv=`<details class="dr-adv" ${I||D.busy?'open':''}><summary>여러 문제를 파일로 한꺼번에 넣기 (고급)</summary><section class="schedule-form fc-imp">${imp}</section></details>`;
+  // PDF → AI 드릴: 미리 보기·넣기는 파일 가져오기와 같은 화면(imp)을 쓴다
+  const fromAi=!!(I?.ai)||D.aiBusy;
+  if(I?.ai) imp=`${I.ai.cut?`<p class="err">PDF가 길어서 뒷부분은 만들지 못했어요. 남은 쪽만 PDF로 나눠 다시 넣어 주세요.</p>`:''}${I.ai.skipped.length?`<p class="note">그림·그래프가 있어야 풀 수 있어 뺀 문제: ${I.ai.skipped.map(esc).join(' · ')}</p>`:''}
+    <p class="note">AI가 만든 문제예요. 정답·해설이 맞는지 미리 보기에서 꼭 확인하세요. 고칠 게 많으면 글로 내려받아 메모장에서 고친 뒤 '파일로 한꺼번에 넣기'로 넣으면 돼요.</p>${imp}
+    <div class="schedule-btns"><button class="linkbtn" type="button" data-dr="airaw">만든 글 내려받기 (.txt)</button></div>`;
+  const A=D.ai||{}, subjNow=D.subj||subjectsOf(allUnits(all))[0]||'', unitNow=D.unit?unitName(D.unit):'';
+  const aiForm=DEMO?`<p class="note">체험(데모) 모드에서는 쓸 수 없어요. 학원 계정으로 로그인하면 쓸 수 있어요.</p>`
+   :D.aiBusy?`<p class="lede" id="drAiProg" role="status">${esc(D.aiBusy)}</p><p class="note">PDF 쪽수에 따라 1~5분쯤 걸려요. 이 화면을 닫지 말고 기다려 주세요.</p>`
+   :`<p class="note">문제 PDF를 올리면 AI가 아페라 드릴 문제로 바꿔요. 바로 저장되지 않고, 미리 보기에서 확인한 뒤 '넣기'를 눌러야 들어가요.</p>
+    <label>과목<input id="drAiSubj" maxlength="40" list="drAiSubjs" value="${esc(A.subj??subjNow)}" placeholder="예: 국어" required></label>
+    <datalist id="drAiSubjs">${subjectsOf(allUnits(all)).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <label>단원 <small class="dim">(비우면 AI가 문제를 보고 단원을 나눠요)</small><input id="drAiUnit" maxlength="40" value="${esc(A.unit??unitNow)}" placeholder="예: 화법과 언어 A"></label>
+    <label>학년<input id="drAiGrade" maxlength="40" value="${esc(A.grade??S.drgCur??'')}" placeholder="예: 고2 · 고1~고3 · 전체"></label>
+    <div class="seg full" style="--n:2" role="radiogroup" aria-label="만드는 방식">${[['keep','원래 문제 그대로'],['trigger','트리거 드릴로 바꾸기']].map(([k,t])=>`<button type="button" data-dr-aimode="${k}" aria-pressed="${(A.mode||'keep')===k}">${t}</button>`).join('')}</div>
+    <p class="note">${(A.mode||'keep')==='trigger'?'선택지를 \'이 문제를 보고 떠올려야 할 개념·방법\'으로 새로 만들어요.':'PDF의 선택지·정답을 그대로 옮겨요. 정답이 없으면 AI가 풀어서 표시해요.'}</p>
+    <label>AI에게 덧붙일 말 <small class="dim">(선택)</small><input id="drAiNote" maxlength="300" value="${esc(A.note||'')}" placeholder="예: 1~10번만 · 해설은 짧게"></label>
+    <label class="btn fc-file">문제 PDF 고르기<input id="drAiFile" type="file" accept="application/pdf,.pdf" hidden></label>
+    <p class="note">한 번에 30쪽 안팎이 알맞아요(18MB까지). 더 길면 나눠서 올려 주세요.</p>`;
+  const ai=`<details class="dr-adv dr-ai" ${fromAi||D.aiOpen?'open':''}><summary>PDF 넣고 AI로 드릴 만들기</summary><section class="schedule-form fc-imp">${I?.ai?imp:aiForm}</section></details>`;
+  const adv=ai+`<details class="dr-adv" ${(I&&!I.ai)||D.busy?'open':''}><summary>여러 문제를 파일로 한꺼번에 넣기 (고급)</summary><section class="schedule-form fc-imp">${I?.ai&&!D.busy?`<p class="note">위 'PDF 넣고 AI로 드릴 만들기'의 미리 보기를 먼저 넣거나 취소해 주세요.</p>`:imp}</section></details>`;
   // 단원 화면
   const U=D.unit&&units.find(u=>u.id===D.unit);
   if(U){ const uAll=all.filter(c=>c.unit===U.id), qs=uAll.filter(inG);
@@ -5869,6 +5888,44 @@ function bindDrill(){
         r.qs.forEach(x=>{ const k=drillKey(x); if(have.has(k)){ dup++; return; } have.add(k); qs.push(x); }); }
       catch(e){ bad.push({file:f.name, n:0, line:0, head:'', why:'파일을 읽지 못했어요'}); } }
     D.imp={files:names, qs, bad, dup}; D.msg=''; D.err=''; render(); };
+  // PDF → AI 드릴
+  const aiKeep=()=>{ const g=id=>document.getElementById(id); if(!g('drAiSubj')) return; D.ai={...(D.ai||{}), subj:g('drAiSubj').value, unit:g('drAiUnit').value, grade:g('drAiGrade').value, note:g('drAiNote').value}; };
+  const aiDet=app.querySelector('.dr-ai'); if(aiDet) aiDet.ontoggle=()=>{ D.aiOpen=aiDet.open; };
+  q('[data-dr-aimode]').forEach(b=>b.onclick=()=>{ aiKeep(); D.ai.mode=b.dataset.drAimode; render(); });
+  const af=document.getElementById('drAiFile');
+  if(af) af.onchange=async()=>{ const f=af.files[0]; af.value=''; if(!f) return; aiKeep(); const A=D.ai;
+    const subj=A.subj.trim(), unit=A.unit.trim(), grade=A.grade.trim()||'전체', m=nameOk(subj)||(unit&&nameOk(unit));
+    if(m){ D.err='AI 드릴 · '+m; return render(); }
+    const gs=drillGrades(grade); if(!gs.length||gs.some(x=>x.startsWith('?'))){ D.err="AI 드릴 · 학년은 중1~고3으로 써 주세요(예: 고2, 고1~고3, 전체)."; return render(); }
+    if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){ D.err='PDF 파일만 넣을 수 있어요.'; return render(); }
+    if(f.size>18e6){ D.err='PDF가 18MB보다 커요. 쪽을 나누거나 압축해서 올려 주세요.'; return render(); }
+    D.err=''; D.msg=''; D.aiBusy=`'${f.name}' 읽는 중…`; render();
+    const prog=t=>{ D.aiBusy=t; const el=document.getElementById('drAiProg'); if(el) el.textContent=t; };
+    try{
+      const pdf=await new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=no; r.readAsDataURL(f); });
+      const {data:{session}}=await sb.auth.getSession(); if(!session) throw {userMsg:'로그인이 풀렸어요. 다시 로그인해 주세요.'};
+      prog('AI가 PDF를 읽고 있어요…');
+      const res=await fetch(`${SUPA_URL}/functions/v1/drill-pdf`,{method:'POST',headers:{'Authorization':'Bearer '+session.access_token,'apikey':SUPA_KEY,'Content-Type':'application/json'},
+        body:JSON.stringify({academyId:AID(), pdf, subj, unit, grade, mode:A.mode||'keep', note:A.note.trim()})});
+      if(!res.ok||!res.body){ let e={}; try{ e=await res.json(); }catch(_){}
+        throw {userMsg:({forbidden:'이 학원의 원장·선생님만 쓸 수 있어요.', unauthorized:'로그인이 풀렸어요. 다시 로그인해 주세요.', not_pdf:'PDF 파일이 아니거나 망가진 파일이에요.', too_big:'PDF가 너무 커요. 나눠서 올려 주세요.',
+          pdf_too_long:'PDF 쪽수가 너무 많아요. 30쪽 안팎으로 나눠서 올려 주세요.', daily_limit:`오늘 만들 수 있는 횟수(${e.limit||''}번)를 다 썼어요. 내일 다시 해 주세요.`, no_api_key:'서버에 AI 키가 아직 없어요. 설정이 필요해요.'})[e.error]
+          ||(res.status===404?'서버에 PDF 기능이 아직 설치되지 않았어요.':'AI가 문제를 만들지 못했어요. 잠시 뒤 다시 해 주세요.')}; }
+      const rd=res.body.getReader(), dec=new TextDecoder(); let txt='';
+      for(;;){ const {done,value}=await rd.read(); if(done) break; txt+=dec.decode(value,{stream:true}); const n=(txt.match(/^문제\s*[:：]/gm)||[]).length; if(n) prog(`문제 만드는 중… ${n}개째`); }
+      txt+=dec.decode();
+      const end=txt.match(/\n#__END__ (\S+)\s*$/), stop=end?end[1]:'error'; txt=txt.replace(/\n#__END__ \S+\s*$/,'');
+      if(stop==='error'&&!/^문제\s*[:：]/m.test(txt)) throw {userMsg:'AI가 문제를 만들다 멈췄어요. 잠시 뒤 다시 해 주세요.'};
+      const cut=stop==='max_tokens'||stop==='error'; if(cut){ const k=txt.lastIndexOf('\n---'); if(k>0) txt=txt.slice(0,k); }
+      txt=txt.replace(/^```\w*\n?|```\s*$/g,'').trim();
+      const raw=`#과목: ${subj}\n${unit?`#단원: ${unit}\n`:''}#학년: ${grade}\n\n${txt}\n`;
+      const skipped=[...txt.matchAll(/^#\s*건너뜀\s*[:：]\s*(.+)$/gm)].map(x=>x[1].trim()).slice(0,40);
+      const r=drillParse(raw), have=new Set(CARDS.map(drillKey)), qs=[]; let dup=0;
+      r.qs.forEach(x=>{ const k=drillKey(x); if(have.has(k)){ dup++; return; } have.add(k); qs.push(x); });
+      D.imp={files:[f.name], qs, bad:r.bad.map(x=>({...x, file:f.name})), dup, ai:{skipped, cut, raw, name:f.name}};
+      if(!qs.length&&!r.bad.length) D.err='PDF에서 문제를 찾지 못했어요. 글자가 아닌 그림(스캔)으로만 된 PDF면 잘 안 될 수 있어요.';
+    }catch(e){ D.err=e?.userMsg||'PDF를 보내지 못했어요. 인터넷 연결을 확인해 주세요.'; }
+    D.aiBusy=null; render(); };
   // 문제 만들기·고치기
   const F=D.form;
   q('[data-dr-edit]').forEach(b=>b.onclick=()=>{ const c=CARDS.find(x=>x.id===b.dataset.drEdit); if(!c) return;
@@ -5919,6 +5976,7 @@ function bindDrill(){
       }catch(err){ D.ferr={_:err?.userMsg||'저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 쓴 내용은 그대로 있어요.'}; render(); }
       return; }
     if(a==='tpl'){ const url=URL.createObjectURL(new Blob(['﻿'+DRILL_TEMPLATE.replace(/\n/g,'\r\n')],{type:'text/plain;charset=utf-8'})), el=document.createElement('a'); el.href=url; el.download='아페라 드릴 양식.txt'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000); return; }
+    if(a==='airaw'&&D.imp?.ai){ const url=URL.createObjectURL(new Blob(['\ufeff'+D.imp.ai.raw.replace(/\n/g,'\r\n')],{type:'text/plain;charset=utf-8'})), el=document.createElement('a'); el.href=url; el.download=D.imp.ai.name.replace(/\.pdf$/i,'')+' 드릴.txt'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000); return; }
     if(a==='cancel'){ D.imp=null; return render(); }
     if(a==='nodel'){ D.del=null; return render(); }
     if(a==='go'){ const I=D.imp, base=CARDS.reduce((m,c)=>Math.max(m,c.sort||0),0);
