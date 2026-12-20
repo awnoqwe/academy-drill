@@ -661,10 +661,13 @@ returns uuid language plpgsql security definer set search_path = public, auth as
 declare aid uuid; uid uuid;
 begin
  if not public.is_admin() then raise exception 'not_admin'; end if;
- select id into uid from auth.users where lower(email) = lower(btrim(p_owner_email));
- if uid is null then raise exception 'no_user'; end if;
+ -- 원장 이메일은 선택. 비우면 원장 없이 만들고, 나중에 계정 탭(member_add)에서 추가한다
+ if btrim(coalesce(p_owner_email,'')) <> '' then
+  select id into uid from auth.users where lower(email) = lower(btrim(p_owner_email));
+  if uid is null then raise exception 'no_user'; end if;
+ end if;
  insert into public.academies (name, code) values (btrim(p_name), btrim(p_code)) returning id into aid;
- insert into public.academy_members (academy_id, user_id, role) values (aid, uid, 'owner');
+ if uid is not null then insert into public.academy_members (academy_id, user_id, role) values (aid, uid, 'owner'); end if;
  return aid;
 end $$;
 -- 원장: 선생님 추가·삭제·목록

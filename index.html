@@ -4618,7 +4618,7 @@ function vAcademies(){
   ${S.isAdmin?`<form id="acForm" class="schedule-form"><h2 class="schedule-head">새 학원 만들기</h2>
     <label>학원 이름<input id="acName" required maxlength="40" placeholder="예: 새빛국어학원"></label>
     <label>학생 입장 코드 · 4~20자, 다른 학원과 겹치면 안 돼요<input id="acCode" required minlength="4" maxlength="20" placeholder="예: saebit2026"></label>
-    <label>원장 계정 이메일 · 원장님이 먼저 앱에서 계정을 만들어야 해요<input id="acEmail" type="email" required placeholder="owner@example.com"></label>
+    <label>원장 계정 이메일 · 선택. 비워 두고 나중에 추가해도 돼요<input id="acEmail" type="email" placeholder="owner@example.com"></label>
     ${S.acMsg?`<p class="schedule-success" role="status">${esc(S.acMsg)}</p>`:''}
     <button class="btn alt" type="submit">학원 만들기</button></form>
     <p class="note">운영자가 원장이 아닌 학원에 들어가면 들어간 기록이 남아요. 원장님이 물어보시면 확인할 수 있어요.</p>`:''}
@@ -4664,9 +4664,9 @@ function bindAcademy(){
   const af=document.getElementById('acForm');
   if(af) af.onsubmit=async e=>{ e.preventDefault();
     const name=document.getElementById('acName').value.trim(), code=document.getElementById('acCode').value.trim(), em=document.getElementById('acEmail').value.trim();
-    if(!name||code.length<4||!em){ S.err='학원 이름, 입장 코드(4자 이상), 원장 이메일을 모두 써 주세요.'; return render(); }
-    try{ await API.createAcademy(name,code,em); S.err=''; S.acMsg=`'${name}'을 만들었어요. 원장님께 입장 코드 ${code}를 알려 주세요.`; S.academies=await API.myAcademies(); }
-    catch(err){ S.acMsg=''; S.err = err.message==='no_user'?'그 이메일로 만든 계정이 없어요. 원장님이 먼저 앱에서 계정을 만들어야 해요.':err.message==='dup_code'?'다른 학원이 쓰는 입장 코드예요. 다른 코드로 정해 주세요.':err.message==='demo'?'미리보기에서는 학원을 만들 수 없어요.':'학원을 만들지 못했어요.'; }
+    if(!name||code.length<4){ S.err='학원 이름과 입장 코드(4자 이상)를 써 주세요.'; return render(); }
+    try{ await API.createAcademy(name,code,em); S.err=''; S.acMsg=`'${name}' 학원을 만들었어요. 입장 코드는 ${code}예요.${em?'':' 원장 계정은 이 학원의 원장 화면 → 계정 탭에서 추가할 수 있어요.'}`; S.academies=await API.myAcademies(); }
+    catch(err){ S.acMsg=''; S.err = err.message==='no_user'?'그 이메일로 만든 계정이 없어요. 이메일을 비워 두면 학원부터 만들 수 있어요.':err.message==='dup_code'?'다른 학원이 쓰는 입장 코드예요. 다른 코드로 정해 주세요.':err.message==='demo'?'미리보기에서는 학원을 만들 수 없어요.':'학원을 만들지 못했어요.'; }
     render(); };
 }
 const bindBeforeAcademy = bindFlash;
