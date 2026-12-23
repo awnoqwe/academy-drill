@@ -1,3 +1,7 @@
 # JWT validation and teacher authorization are performed inside drill-push.
 [functions.drill-push]
 verify_jwt = false
+
+# 학생 세션 확인은 drill-materials 안에서 한다.
+[functions.drill-materials]
+verify_jwt = false
