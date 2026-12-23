@@ -1545,6 +1545,19 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .study-seg{margin-bottom:4px}
 .study-seg button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .study-seg .badge{position:static}
+.lib-item .schedule-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lib-item a.btn{text-decoration:none;text-align:center}
+.lib-item h2,.lib-item p{overflow-wrap:anywhere}
+.lib-use{display:flex;flex-direction:column;gap:6px}
+.lib-file{cursor:pointer;text-align:center}
+.lib-file input{position:absolute;width:1px;height:1px;opacity:0}
+.lib-file:focus-within{outline:2px solid var(--cta);outline-offset:2px}
+.post details.a{display:block}
+.post details.a summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;cursor:pointer;list-style:none;font-size:13px;font-weight:700;color:var(--good)}
+.post details.a summary::-webkit-details-marker{display:none}
+.post details.a summary::after{content:"펼치기";font-size:12.5px;font-weight:600}
+.post details.a[open] summary::after{content:"접기"}
+.post details.a[open] p{margin-top:6px}
 .page-h{margin:4px 0 0;font-size:26px;font-weight:800;letter-spacing:-.02em}
 
 /* ===== 드릴 탭: 진도 한 줄 + 단원 목록 + 시작 띠 ===== */
@@ -2215,16 +2228,16 @@ function vTodayTab(){
   </div>`;
 }
 /* --- 학생 탭 4개: 오늘 · 공부(드릴|카드) · 일정 · Q&A / 알림·설정은 오른쪽 위 --- */
-const NAV4 = [{id:'today',name:'오늘'},{id:'study',name:'공부',tabs:['kor','flash']},{id:'schedule',name:'일정'},{id:'qna',name:'Q&A'}];
+const NAV4 = [{id:'today',name:'오늘'},{id:'study',name:'공부',tabs:['kor','flash','lib']},{id:'schedule',name:'일정'},{id:'qna',name:'Q&A'}];
 function nav4(){
-  if(S.tab==='kor'||S.tab==='flash') S.studyTab=S.tab;
+  if(S.tab==='kor'||S.tab==='flash'||S.tab==='lib') S.studyTab=S.tab;
   return `<div class="tabs nav-bottom" role="tablist" style="--n:${NAV4.length}">${NAV4.map(t=>{
     const on=(t.tabs||[t.id]).includes(S.tab), go=t.id==='study'?(S.studyTab||'kor'):t.id;
     const badge=t.id==='study'?flTodayTotal():t.id==='schedule'?hwTodo():0;
     return `<button role="tab" data-tab="${go}" aria-selected="${on}">${NAV_ICON[t.id]||''}<span class="nv">${t.name}</span>${badge?`<span class="badge">${badge}</span>`:''}</button>`;
   }).join('')}</div>`;
 }
-const studySeg = () => `<div class="seg full study-seg" style="--n:2">${[['kor','드릴',0],['flash','카드',flTodayTotal()]].map(([id,n,c])=>`<button data-tab="${id}" aria-pressed="${S.tab===id}">${n}${c?`<span class="badge">${c}</span>`:''}</button>`).join('')}</div>`;
+const studySeg = () => `<div class="seg full study-seg" style="--n:3">${[['kor','드릴',0],['flash','카드',flTodayTotal()],['lib','자료실',0]].map(([id,n,c])=>`<button data-tab="${id}" aria-pressed="${S.tab===id}">${n}${c?`<span class="badge">${c}</span>`:''}</button>`).join('')}</div>`;
 const topIcons = head => head.replace(/<\/header>$/, `<div class="top-ic"><button class="top-btn" data-tab="notice" aria-label="알림${scheduleUnread().length?' '+scheduleUnread().length+'개':''}" aria-pressed="${S.tab==='notice'}">${NAV_ICON.notice}${scheduleUnread().length?`<span class="badge">${scheduleUnread().length}</span>`:''}</button><button class="top-btn" data-tab="settings" aria-label="설정" aria-pressed="${S.tab==='settings'}">${GEAR}</button></div></header>`);
 function vHome(){
   if(S.tab==='home'||S.tab==='news'){ S.tab = S.tab==='news' ? S.news : 'today'; }
@@ -2235,10 +2248,10 @@ function vHome(){
   const subj = curSubj(st.grade), subjs = subjectsOf(gradeUnits(st.grade)), tabUnits = gradeUnits(st.grade, subj);
   const pool = mine.filter(c=>S.picked.has(c.unit));
   const n = S.size ? Math.min(S.size, pool.length) : pool.length;
-  return `${topIcons(masthead(esc(st.nick)+' '+st.grade))}
+  return `${topIcons(masthead([], esc(st.nick)+' '+st.grade))}
   ${S.offline?'<p class="offline" role="status"><b>오프라인</b> 기기에 저장된 문제로 열었어요. 푼 기록은 인터넷이 연결되면 저장돼요.</p>':''}
   ${nav4()}
-  ${(S.tab==='kor'||S.tab==='flash')?studySeg():S.tab==='notice'?'<h2 class="page-h">알림</h2>':S.tab==='settings'?'<h2 class="page-h">설정</h2>':''}${S.tab==='today' ? vTodayTab() : S.tab==='flash' ? vFlashHome() : S.tab==='settings' ? vSettings() : S.tab==='schedule' ? vSchedule() : S.tab==='notice' ? vNotice() : S.tab==='qna' ? vQna() : `${drillProgress(seen, mature, q, mine.length)}
+  ${(S.tab==='kor'||S.tab==='flash'||S.tab==='lib')?studySeg():S.tab==='notice'?'<h2 class="page-h">알림</h2>':S.tab==='settings'?'<h2 class="page-h">설정</h2>':''}${S.tab==='today' ? vTodayTab() : S.tab==='flash' ? vFlashHome() : S.tab==='lib' ? vLib() : S.tab==='settings' ? vSettings() : S.tab==='schedule' ? vSchedule() : S.tab==='notice' ? vNotice() : S.tab==='qna' ? vQna() : `${drillProgress(seen, mature, q, mine.length)}
   ${subjs.length>1?`<div class="seg full subj-seg" role="tablist" aria-label="과목" style="--n:${Math.min(subjs.length,4)}">${subjs.map(x=>`<button data-subj="${esc(x)}" aria-pressed="${x===subj}">${esc(x)}</button>`).join('')}</div>`:''}
   ${tabUnits.length?`<div class="prow-tools"><span class="label">단원 고르기</span><span>
     <button class="chip-q" data-q="weak">약한 단원</button><button class="chip-q" data-q="new">안 푼 단원</button><button class="chip-q" data-q="all">전체</button>${S.picked.size?'<button class="chip-q" data-q="none">해제</button>':''}</span></div>
@@ -2276,10 +2289,13 @@ function vQna(){
       ${q.card_tag?`<span class="ref">${esc(q.card_tag)} · ${unitName(q.card_unit)}</span>`:''}
       ${q.body?`<p class="qt">${esc(q.body)}</p>`:''}
       ${qPhotoStrip(q)}
-      ${q.answer?`<div class="a"><small>선생님 답변</small><p>${esc(q.answer)}</p></div>`:'<span class="wait">답변을 기다리는 중이에요</span>'}
+      ${q.answer?qAnswer(q,'선생님 답변'):'<span class="wait">답변을 기다리는 중이에요</span>'}
       ${q.mine?'':`<div class="qfoot">${q.reported?'신고했어요':S.confirmRep===q.id?`<span>이 질문을 신고할까요?</span><button class="linkbtn danger" data-qrep="${q.id}">신고</button><button class="linkbtn" data-act="cancelRep">취소</button>`:`<button class="linkbtn" data-askrep="${q.id}">신고</button>`}</div>`}
     </article>`).join('')}</div>`:`<p class="lede" style="padding:14px 0">${S.qnaMine?'아직 올린 질문이 없어요.':'아직 질문이 없어요. 첫 질문을 올려 보세요.'}</p>`}`;
 }
+// 답변은 접어 두고 누르면 펼친다. 화면을 다시 그려도 펼친 상태는 S.qOpen에 남는다
+const qAnswer = (q, name) => `<details class="a" data-qans="${q.id}" ${S.qOpen?.has(String(q.id))?'open':''}><summary>${name}</summary><p>${esc(q.answer)}</p></details>`;
+document.addEventListener('toggle', e=>{ const d=e.target; if(!d.matches?.('[data-qans]')) return; S.qOpen ||= new Set(); d.open ? S.qOpen.add(d.dataset.qans) : S.qOpen.delete(d.dataset.qans); }, true);
 function qPhotoStrip(q){
   return (q.photos||[]).length ? `<div class="qphotos">${q.photos.map((p,i)=>`<button class="qph" data-qview="${q.id}:${i}" aria-label="사진 ${i+1} 크게 보기"><img src="${esc(qPhoto(p,true))}" alt="질문 사진 ${i+1}" loading="lazy"></button>`).join('')}</div>` : '';
 }
@@ -2302,7 +2318,7 @@ function vAdminQna(){
       ${editing||!q.answer?`<div class="ans-box"><textarea data-ans="${q.id}" maxlength="2000" placeholder="답변 쓰기">${esc(editing?S.ans[q.id]:(q.answer||''))}</textarea>
         <div class="row3">${S.confirmDel===q.id?`<span class="selnote">이 질문을 지울까요?</span><button class="linkbtn danger" data-del="${q.id}">지우기</button><button class="linkbtn" data-act="cancelDel">취소</button>`:`<button class="linkbtn danger" data-askdel="${q.id}">질문 지우기</button>`}
         ${editing&&q.answer?`<button class="linkbtn" data-cancelans="${q.id}">취소</button>`:''}<button class="btn sm" data-saveans="${q.id}">답변 저장</button></div></div>`
-      :`<div class="a"><small>내 답변</small><p>${esc(q.answer)}</p></div>
+      :`${qAnswer(q,'내 답변')}
         <div class="row3" style="display:flex;gap:12px;justify-content:flex-end">${S.confirmDel===q.id?`<span class="selnote">이 질문을 지울까요?</span><button class="linkbtn danger" data-del="${q.id}">지우기</button><button class="linkbtn" data-act="cancelDel">취소</button>`:`<button class="linkbtn danger" data-askdel="${q.id}">질문 지우기</button><button class="linkbtn" data-editans="${q.id}">답변 고치기</button>`}</div>`}
     </article>`;}).join('')}</div>`:'<p class="lede" style="padding:14px 0">아직 질문이 없어요.</p>';
 }
@@ -2390,8 +2406,8 @@ function vAdmin(){
     <div class="stat"><b>${active}</b><small>최근 7일 접속</small></div>
     <div class="stat ${avg>=30?'alert':''}"><b>${avg}<small>%</small></b><small>평균 막힘</small></div>
   </section>
-  <div class="tabs" role="tablist" style="--n:6"><button role="tab" data-atab="stu" aria-selected="${S.adminTab==='stu'}">학생${waiting.length?`<span class="badge">${waiting.length}</span>`:''}</button><button role="tab" data-atab="qna" aria-selected="${S.adminTab==='qna'}">Q&A${A.qna.filter(q=>!q.answer).length?`<span class="badge">${A.qna.filter(q=>!q.answer).length}</span>`:''}</button><button role="tab" data-atab="schedule" aria-selected="${S.adminTab==='schedule'}">일정</button><button role="tab" data-atab="drill" aria-selected="${S.adminTab==='drill'}">드릴</button><button role="tab" data-atab="flash" aria-selected="${S.adminTab==='flash'}">카드</button><button role="tab" data-atab="hw" aria-selected="${S.adminTab==='hw'}">숙제</button></div>
-  ${S.adminTab==='hw' ? vAdminHw() : S.adminTab==='drill' ? vAdminDrill() : S.adminTab==='flash' ? vAdminFlash() : S.adminTab==='schedule' ? vScheduleAdmin() : S.adminTab==='qna' ? vAdminQna() : `
+  <div class="tabs" role="tablist" style="--n:7"><button role="tab" data-atab="stu" aria-selected="${S.adminTab==='stu'}">학생${waiting.length?`<span class="badge">${waiting.length}</span>`:''}</button><button role="tab" data-atab="qna" aria-selected="${S.adminTab==='qna'}">Q&A${A.qna.filter(q=>!q.answer).length?`<span class="badge">${A.qna.filter(q=>!q.answer).length}</span>`:''}</button><button role="tab" data-atab="schedule" aria-selected="${S.adminTab==='schedule'}">일정</button><button role="tab" data-atab="drill" aria-selected="${S.adminTab==='drill'}">드릴</button><button role="tab" data-atab="flash" aria-selected="${S.adminTab==='flash'}">카드</button><button role="tab" data-atab="hw" aria-selected="${S.adminTab==='hw'}">숙제</button><button role="tab" data-atab="lib" aria-selected="${S.adminTab==='lib'}">자료</button></div>
+  ${S.adminTab==='hw' ? vAdminHw() : S.adminTab==='lib' ? vAdminLib() : S.adminTab==='drill' ? vAdminDrill() : S.adminTab==='flash' ? vAdminFlash() : S.adminTab==='schedule' ? vScheduleAdmin() : S.adminTab==='qna' ? vAdminQna() : `
   ${waiting.length?`<section class="waiting"><span class="label">가입 대기 ${waiting.length}명 · 승인해야 시작할 수 있어요</span>
     <div class="rows">${waiting.map(s=>{ const same=everyone.filter(x=>x.nick===s.nick); return `<div class="row wait-row${S.confirmGuardian===s.id?' ask':''}"><span class="mark m">·</span><span class="rq"><b>${esc(s.nick)}</b> ${s.grade}${s.under14?' <span class="u14">만 14세 미만</span>':''}${same.length?` <small class="err">같은 이름: ${same.map(x=>x.grade).join(', ')}</small>`:''}${s.created?` <small class="dim">${ago(s.created)}</small>`:''}</span>
       <span class="s wait-acts">${S.confirmGuardian===s.id?`<span class="selnote">보호자 동의서를 받았나요?</span><button class="btn sm" data-gapprove="${esc(s.id)}">받았어요 · 승인</button><button class="linkbtn" data-act="cancelGuardian">취소</button>`:S.confirmReject===s.id?`<button class="linkbtn danger" data-reject="${esc(s.id)}">거절</button><button class="linkbtn" data-act="cancelReject">취소</button>`:`<button class="linkbtn danger" data-askreject="${esc(s.id)}">거절</button>${s.under14?`<button class="btn sm" data-askguardian="${esc(s.id)}">승인</button>`:`<button class="btn sm" data-approve="${esc(s.id)}">승인</button>`}`}</span></div>`; }).join('')}</div></section>`:''}
@@ -4003,7 +4019,7 @@ if(!DEMO && 'serviceWorker' in navigator && window.isSecureContext) navigator.se
 /* ===== 가입 확인 · 승인 대기 ===== */
 function vJoin(){
   const j=S.join;
-  return `${masthead(j.grade)}
+  return `${masthead([], j.grade)}
   <section class="join">
     <span class="label">처음 오셨네요</span>
     <h2 class="join-who">${esc(j.nick)} <small>${j.grade}</small></h2>
@@ -4021,7 +4037,7 @@ function vJoin(){
 }
 function vPending(){
   const j=S.join;
-  return `${masthead(esc(j.nick)+' · '+j.grade)}
+  return `${masthead([], esc(j.nick)+' '+j.grade)}
   <section class="join">
     <span class="label">승인 대기</span>
     <h2 class="join-who">선생님 확인을 기다리고 있어요</h2>
@@ -4064,7 +4080,7 @@ function consentMissing(grade){
 }
 function vConsent(){
   const j=S.join;
-  return `${masthead(esc(j.nick)+' · '+j.grade)}
+  return `${masthead([], esc(j.nick)+' '+j.grade)}
   <section class="join">
     <span class="label">개인정보 동의</span>
     <h2 class="join-who">시작하기 전에 확인해 주세요</h2>
@@ -4081,7 +4097,7 @@ function vConsent(){
 }
 function vGuardian(){
   const j=S.join;
-  return `${masthead(esc(j.nick)+' · '+j.grade)}
+  return `${masthead([], esc(j.nick)+' '+j.grade)}
   <section class="join">
     <span class="label">보호자 동의 대기</span>
     <h2 class="join-who">보호자 동의서를 기다리고 있어요</h2>
@@ -6044,6 +6060,162 @@ document.addEventListener('change', e=>{ const box=e.target.closest?.('.tgt'); i
 new MutationObserver(()=>document.querySelectorAll('.tgt').forEach(b=>{ if(!b.dataset.synced){ b.dataset.synced='1'; tgtSync(b); } })).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener('click', e=>{ const b=e.target.closest?.('[data-fdg]'); if(!b) return; S.fdg=b.dataset.fdg; render(); });
 document.addEventListener('click', e=>{ const b=e.target.closest?.('[data-drg]'); if(!b) return; S.drg=b.dataset.drg; render(); });
+/* ===== 자료실 (sql/2026-12-23_materials.sql · 함수 drill-materials) =====
+   PDF는 비공개 저장소에 두고, 학생에게는 자기 학년 자료만 1시간짜리 임시 링크로 준다. 영상은 링크만 저장한다. */
+const LIB_BUCKET='materials', LIB_MAX=20*1048576, LIB_QUOTA=1024*1048576;
+let LIB={owner:'', status:'idle', items:[], at:0, ttl:3600, note:''};
+const libSize = n => n>=1048576 ? (n/1048576).toFixed(n<10485760?1:0)+'MB' : Math.max(1,Math.round((n||0)/1024))+'KB';
+const libUrl = u => /^(https?:|blob:)/i.test(u||'') ? u : '';
+const libVideo = u => /^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be|vimeo\.com)\//i.test(u||'');
+const libDown = m => { const u=libUrl(m.url); return !u||/^blob:/.test(u) ? u : u+(u.includes('?')?'&':'?')+'download='+encodeURIComponent(m.file_name||m.title+'.pdf'); };
+const libDraft = () => ({kind:'file', title:'', memo:'', url:'', grades:[], file:null});
+function libDemo(){
+  const db=demoDB();
+  if(!db.mats){ db.mats=[
+    {id:'m-1', kind:'link', title:'음운 변동 10분 정리', memo:'시험 전에 한 번 더 보세요.', url:'https://www.youtube.com/', grades:[...GRADES], created:Date.now()-DAY},
+    {id:'m-2', kind:'file', title:'문학 개념어 프린트', memo:'', url:null, file_name:'문학 개념어.pdf', size:2411724, grades:['중3','고1'], created:Date.now()-3*DAY}]; saveLoc(); }
+  return db;
+}
+async function libCheckFile(f){
+  if(!f || !f.size) return '파일이 비어 있어요. 다른 파일을 골라 주세요.';
+  if(f.size>LIB_MAX) return `파일이 ${libSize(f.size)}예요. 20MB까지 올릴 수 있으니 압축하거나 나눠서 올려 주세요.`;
+  const head=new TextDecoder('latin1').decode(await f.slice(0,1024).arrayBuffer());
+  return head.includes('%PDF-') ? '' : 'PDF 파일만 올릴 수 있어요.';
+}
+Object.assign(API, {
+  async libList(){
+    if(DEMO) return {ttl:3600, items:libDemo().mats.filter(m=>m.grades.includes(S.me.grade)).sort((a,b)=>b.created-a.created)};
+    if(!S.scheduleToken) throw {message:'session_expired'};
+    const {data,error} = await sb.functions.invoke('drill-materials', {body:{token:S.scheduleToken}});
+    if(error) throw {message: error.context?.status===401 ? 'session_expired' : 'network'};
+    return {ttl:data.ttl, items:data.items.map(m=>({...m, created:Date.parse(m.created)}))};
+  },
+  async libAdmin(){
+    if(DEMO){ const items=libDemo().mats.slice().sort((a,b)=>b.created-a.created); return {items, used:items.reduce((a,m)=>a+(m.size||0),0)}; }
+    const aid=AID();
+    const [m,u]=await Promise.all([sb.from('materials').select('*').eq('academy_id',aid).order('created',{ascending:false}), sb.rpc('storage_used',{p_academy:aid})]);
+    if(m.error||u.error) throw m.error||u.error;
+    return {items:m.data.map(x=>({...x, created:Date.parse(x.created)})), used:+u.data||0};
+  },
+  async libOpen(m){
+    if(DEMO||m.kind==='link') return m.url;
+    const {data,error}=await sb.storage.from(LIB_BUCKET).createSignedUrl(m.path, 600); if(error) throw error; return data.signedUrl;
+  },
+  async libAdd(d){
+    const row={kind:d.kind, title:d.title, memo:d.memo, grades:GRADES.filter(g=>d.grades.includes(g))};
+    if(d.kind==='link') row.url=d.url; else { row.file_name=d.file.name.normalize('NFC').slice(-200); row.size=d.file.size; }
+    if(DEMO){ if(d.file&&d.kind==='file') row.url=URL.createObjectURL(d.file); libDemo().mats.push({...row, id:'m-'+Date.now(), created:Date.now()}); saveLoc(); return; }
+    row.academy_id=AID();
+    if(d.kind==='file'){
+      row.path=`${row.academy_id}/${uuid4()}.pdf`;
+      const up=await sb.storage.from(LIB_BUCKET).upload(row.path, d.file, {contentType:'application/pdf', upsert:false, cacheControl:'3600'});
+      if(up.error) throw new Error(/row-level security/.test(up.error.message||'') ? 'full' : 'upload');
+    }
+    const {error}=await sb.from('materials').insert(row);
+    if(error){ if(row.path) try{ await sb.storage.from(LIB_BUCKET).remove([row.path]); }catch(e){} throw error; }
+  },
+  async libDelete(m){
+    if(DEMO){ const db=libDemo(); db.mats=db.mats.filter(x=>x.id!==m.id); saveLoc(); return; }
+    if(m.path){ const {error}=await sb.storage.from(LIB_BUCKET).remove([m.path]); if(error) throw error; }
+    const {error}=await sb.from('materials').delete().eq('id',m.id); if(error) throw error;
+  }
+});
+/* --- 학생 --- */
+async function libLoad(note=''){
+  const owner=S.me.id; LIB={owner, status:'loading', items:[], at:0, ttl:3600, note:''};
+  const draw=()=>{ if(S.screen==='home'&&S.tab==='lib') render(); };
+  draw();
+  const get=async()=>{ const d=await API.libList(); return {owner, status:'ready', items:d.items, at:Date.now(), ttl:d.ttl, note}; };
+  let next;
+  try{ try{ next=await get(); }catch(e){ if(!/session_expired/.test(e?.message||'') || !await flRenew()) throw e; next=await get(); } }
+  catch(e){ next={owner, status:'error', items:[], at:0, ttl:3600, note:''}; }
+  if(LIB.owner!==owner || S.me?.id!==owner) return;
+  LIB=next; draw();
+}
+const libStale = () => LIB.status==='ready' && Date.now()-LIB.at > (LIB.ttl-120)*1000;
+function vLib(){
+  if(LIB.owner!==S.me.id||LIB.status==='idle'||LIB.status==='loading') return '<p class="lede" style="padding:14px 0">자료를 불러오는 중…</p>';
+  if(LIB.status!=='ready') return '<div class="ask-box"><p class="lede">자료를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p><button class="btn alt" data-lib="reload">다시 불러오기</button></div>';
+  return `<div class="ask-meta"><span class="label">${S.me.grade} 자료 ${LIB.items.length}개</span><button class="linkbtn" data-lib="reload">새로고침</button></div>
+  ${LIB.note?`<p class="schedule-success" role="status">${esc(LIB.note)}</p>`:''}
+  ${LIB.items.length?`<div class="hw-list">${LIB.items.map(m=>{ const u=libUrl(m.url), file=m.kind==='file';
+    return `<article class="hw-item lib-item"><div class="schedule-meta"><span>${file?'PDF · '+libSize(m.size):libVideo(m.url)?'영상':'링크'}</span><span class="schedule-date">${fmtDate(m.created)}</span></div>
+      <h2>${esc(m.title)}</h2>${m.memo?`<p>${esc(m.memo)}</p>`:''}
+      <div class="schedule-btns">${!u?'<span class="note">지금은 열 수 없는 파일이에요. 선생님께 말해 주세요.</span>':`<a class="btn sm" data-libgo target="_blank" rel="noopener noreferrer" href="${esc(u)}">${file?'열기':libVideo(m.url)?'영상 보기':'링크 열기'}</a>${file?`<a class="btn sm alt" data-libgo href="${esc(libDown(m))}" download="${esc(m.file_name||m.title+'.pdf')}">다운로드</a>`:''}`}</div></article>`; }).join('')}</div>`
+  :'<p class="lede" style="padding:14px 0">아직 올라온 자료가 없어요.</p>'}`;
+}
+/* --- 선생님 --- */
+async function libAdminLoad(keep={}){
+  const aid=AID(); S.la={aid, status:'loading', d:S.la?.aid===aid&&S.la.d||libDraft()}; render();
+  let next; try{ const r=await API.libAdmin(); next={status:'ready', items:r.items, used:r.used, msg:'', err:'', lerr:'', del:null, busy:false, ...keep}; }catch(e){ next={status:'error'}; }
+  if(!S.la || S.la.aid!==aid) return;
+  Object.assign(S.la, next); render();
+}
+function vAdminLib(){
+  const A=S.la;
+  if(!A||A.aid!==AID()||A.status==='loading') return '<p class="lede" style="padding:14px 0">불러오는 중…</p>';
+  if(A.status!=='ready') return '<div class="ask-box"><p class="lede">자료를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p><button class="btn alt" data-la="reload">다시 불러오기</button></div>';
+  const d=A.d, pct=Math.min(100, A.used/LIB_QUOTA*100), dis=A.busy?'disabled':'';
+  return `${A.msg?`<p class="schedule-success" role="status">${esc(A.msg)}</p>`:''}
+  <form id="libForm" class="schedule-form"><h2 class="schedule-head">자료 올리기</h2>
+    <div class="seg full" role="group" aria-label="자료 종류" style="--n:2">${[['file','PDF 파일'],['link','영상·링크']].map(([k,n])=>`<button type="button" data-lakind="${k}" aria-pressed="${d.kind===k}" ${dis}>${n}</button>`).join('')}</div>
+    ${d.kind==='file'?`<label class="btn alt lib-file">${d.file?`${esc(d.file.name)} · ${libSize(d.file.size)}`:'PDF 고르기 (20MB까지)'}<input id="libFile" type="file" accept="application/pdf,.pdf" ${dis}></label>`
+      :`<label>주소<input id="libUrl" inputmode="url" maxlength="1000" placeholder="유튜브 주소를 붙여 넣으세요" value="${esc(d.url)}" ${dis}></label>`}
+    <label>제목<input id="libTitle" maxlength="100" placeholder="예: 1학기 중간고사 대비 프린트" value="${esc(d.title)}" ${dis}></label>
+    <label>안내 (선택)<textarea id="libMemo" rows="2" maxlength="500" placeholder="예: 3쪽까지 풀어 오기" ${dis}>${esc(d.memo)}</textarea></label>
+    <span class="label">볼 학년</span>${flGradeChecks(d.grades)}
+    <button type="button" class="linkbtn" data-la="grades" style="align-self:flex-start" ${dis}>${d.grades.length===GRADES.length?'모두 해제':'전 학년 고르기'}</button>
+    ${A.err?`<p class="err" role="alert">${esc(A.err)}</p>`:''}
+    <button class="btn" type="submit" ${dis}>${A.busy?'올리는 중… 화면을 닫지 마세요':'올리기'}</button></form>
+  <section class="lib-use"><div class="ask-meta"><span class="label">저장 공간</span><span class="note">1GB 중 ${libSize(A.used)} 사용</span></div><span class="mbar"><span style="width:${pct}%"></span></span>
+    ${pct>=80?'<p class="err">저장 공간이 얼마 안 남았어요. 안 쓰는 자료를 지워 주세요.</p>':''}</section>
+  <section style="display:flex;flex-direction:column;gap:8px"><span class="label">올린 자료 ${A.items.length}개</span>${A.lerr?`<p class="err" role="alert">${esc(A.lerr)}</p>`:''}
+  ${A.items.length?`<div class="posts">${A.items.map(m=>`<article class="post lib-item"><div class="who"><span><b>${esc(m.title)}</b></span><span>${fmtDate(m.created)}</span></div>
+    ${m.memo?`<p style="margin:0">${esc(m.memo)}</p>`:''}<span class="ref">${flGradesLabel(m.grades)} · ${m.kind==='file'?'PDF '+libSize(m.size):libVideo(m.url)?'영상':'링크'}</span>
+    <div class="schedule-btns">${A.del===m.id?`<span class="selnote">이 자료를 지울까요? 되돌릴 수 없어요.</span><button class="linkbtn danger" data-ladel="${esc(m.id)}">지우기</button><button class="linkbtn" data-la="cancel">취소</button>`
+      :`<button class="linkbtn" data-laopen="${esc(m.id)}">열어 보기</button><button class="linkbtn danger" data-laask="${esc(m.id)}">지우기</button>`}</div></article>`).join('')}</div>`:'<p class="lede" style="padding:14px 0">아직 올린 자료가 없어요.</p>'}</section>`;
+}
+function bindLib(){
+  const q=sel=>app.querySelectorAll(sel);
+  q('[data-act=adminRefresh]').forEach(b=>b.addEventListener('click',()=>{ S.la=null; }));
+  q('[data-act=adminOut]').forEach(b=>b.addEventListener('click',()=>{ S.la=null; }));
+  q('[data-act=logout]').forEach(b=>b.addEventListener('click',()=>{ LIB={owner:'',status:'idle',items:[],at:0,ttl:3600,note:''}; }));
+  if(S.screen==='home'&&S.tab==='lib'&&S.me){
+    if(LIB.owner!==S.me.id||LIB.status==='idle'||libStale()) queueMicrotask(()=>{ if(S.me&&(LIB.owner!==S.me.id||LIB.status==='idle'||libStale())) libLoad(); });
+    q('[data-lib=reload]').forEach(b=>b.onclick=()=>libLoad());
+    // 임시 링크가 만료됐으면 새로 받은 뒤 다시 누르게 한다
+    q('[data-libgo]').forEach(a=>a.addEventListener('click',e=>{ if(libStale()){ e.preventDefault(); libLoad('자료를 새로 불러왔어요. 다시 눌러 주세요.'); } }));
+    return;
+  }
+  if(!(S.screen==='admin'&&S.adminTab==='lib'&&S.admin&&!S.ownerMode)) return;
+  if(!S.la||S.la.aid!==AID()){ queueMicrotask(()=>{ if(!S.la||S.la.aid!==AID()) libAdminLoad(); }); return; }
+  const A=S.la, d=A.d;
+  q('[data-la]').forEach(b=>b.onclick=()=>{ const k=b.dataset.la; if(k==='reload') return libAdminLoad(); if(k==='cancel') A.del=null; if(k==='grades') d.grades=d.grades.length===GRADES.length?[]:[...GRADES]; render(); });
+  q('[data-lakind]').forEach(b=>b.onclick=()=>{ d.kind=b.dataset.lakind; A.err=''; render(); });
+  q('[data-laask]').forEach(b=>b.onclick=()=>{ A.del=b.dataset.laask; render(); });
+  q('[data-laopen]').forEach(b=>b.onclick=async()=>{ const m=A.items.find(x=>x.id===b.dataset.laopen), w=window.open('','_blank'); if(w) w.opener=null;
+    try{ const u=libUrl(await API.libOpen(m)); if(!u) throw 0; if(w) w.location.href=u; else location.href=u; }catch(e){ w?.close(); A.msg=''; A.lerr='자료를 열지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); } });
+  q('[data-ladel]').forEach(b=>b.onclick=async()=>{ const m=A.items.find(x=>x.id===b.dataset.ladel); b.disabled=true;
+    try{ await API.libDelete(m); await libAdminLoad({msg:`'${m.title}' 자료를 지웠어요.`}); window.scrollTo(0,0); }catch(e){ A.del=null; A.msg=''; A.lerr='지우지 못했어요. 인터넷 연결을 확인해 주세요.'; render(); } });
+  const f=document.getElementById('libForm'); if(!f) return;
+  [['libTitle','title'],['libMemo','memo'],['libUrl','url']].forEach(([id,k])=>{ const el=document.getElementById(id); if(el) el.oninput=()=>{ d[k]=el.value; }; });
+  f.querySelectorAll('[name=grade]').forEach(x=>{ x.disabled=!!A.busy; x.onchange=()=>{ d.grades=[...f.querySelectorAll('[name=grade]:checked')].map(y=>y.value); f.querySelector('[data-la=grades]').textContent=d.grades.length===GRADES.length?'모두 해제':'전 학년 고르기'; }; });
+  const fi=document.getElementById('libFile');
+  if(fi) fi.onchange=async()=>{ const file=fi.files[0]; if(!file) return; let err; try{ err=await libCheckFile(file); }catch(e){ err='파일을 읽지 못했어요. 다시 골라 주세요.'; }
+    A.err=err; A.msg=''; d.file=err?null:file; if(!err&&!d.title.trim()) d.title=file.name.normalize('NFC').replace(/\.pdf$/i,'').slice(0,100); render(); };
+  f.onsubmit=async e=>{ e.preventDefault(); if(A.busy) return;
+    let url=d.url.trim(); if(url&&!/^[a-z][a-z0-9+.-]*:/i.test(url)) url='https://'+url;
+    let ok=false; try{ const u=new URL(url); ok=/^https?:$/.test(u.protocol)&&u.hostname.includes('.')&&!/\s/.test(url); }catch(x){}
+    const v={...d, title:d.title.trim(), memo:d.memo.trim(), url};
+    A.msg=''; A.err = d.kind==='file'&&!d.file ? 'PDF 파일을 골라 주세요.' : d.kind==='link'&&!ok ? '주소를 정확히 붙여 넣어 주세요. (예: https://youtu.be/…)' : !v.title ? '제목을 써 주세요.' : !d.grades.length ? '볼 학년을 하나 이상 골라 주세요.' : '';
+    if(A.err) return render();
+    A.busy=true; render();
+    try{ await API.libAdd(v); A.d=libDraft(); await libAdminLoad({msg:`'${v.title}' 자료를 올렸어요.`}); window.scrollTo(0,0); }
+    catch(x){ A.busy=false; A.err = x?.message==='full' ? '저장 공간이 가득 찼어요. 안 쓰는 자료를 지우고 다시 올려 주세요.' : '자료를 올리지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'; render(); }
+  };
+}
+const bindBeforeLib = bindFlash;
+bindFlash = function(){ bindBeforeLib(); bindLib(); };
 </script>
 
 </body>
