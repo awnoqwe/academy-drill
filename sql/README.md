@@ -1,5 +1,10 @@
 # 아페라 서버 설정
 
+## 2026-12-23 추가: `2026-12-23_materials.sql` (자료실)
+
+PDF·영상 링크 자료실의 표(`materials`)와 비공개 저장소입니다. 운영 서버에는 이미 적용했습니다.
+새로 설치하는 곳은 `apera_v2.sql` 다음에 이 파일을 실행하고 `supabase functions deploy drill-materials`로 함수를 배포하세요.
+
 ## 2026-11-09 추가: `flash_progress.sql`
 
 `apera_v2.sql`을 이미 실행한 곳은 아래 두 파일 다음에 이 파일도 한 번 실행하세요(다시 실행해도 안전).
