@@ -5,3 +5,7 @@ verify_jwt = false
 # 학생 세션 확인은 drill-materials 안에서 한다.
 [functions.drill-materials]
 verify_jwt = false
+
+# 로그인·2단계 인증·학원 구성원 확인은 drill-pdf 안에서 한다.
+[functions.drill-pdf]
+verify_jwt = false

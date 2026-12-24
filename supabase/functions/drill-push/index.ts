@@ -3,13 +3,15 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.49.4';
 import webpush from 'npm:web-push@3.6.7';
 const project=Deno.env.get('SUPABASE_URL')!;
-const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const service=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}')['apera2']||Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const origin='https://awnoqwe.github.io';
 const appUrl='https://awnoqwe.github.io/academy-drill/';
 const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};
 const admin=createClient(project,service,{auth:{persistSession:false,autoRefreshToken:false}});
 const response=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json'}});
 const allowedEndpoint=(endpoint:string)=>{try{const u=new URL(endpoint);return u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&(/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/.test(u.hostname))}catch{return false}};
+// 2단계 인증까지 끝낸 로그인인지(aal2). 토큰이 진짜인지는 getUser가 먼저 확인한다.
+const aal2=(t:string)=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).aal==='aal2'}catch{return false}};
 const uuid=(x:unknown)=>typeof x==='string'&&/^[0-9a-f-]{36}$/i.test(x);
 async function config(){let {data,error}=await admin.from('drill_push_config').select('*').eq('id',1).maybeSingle();if(error)throw error;if(!data){const keys=webpush.generateVAPIDKeys();const insert=await admin.from('drill_push_config').upsert({id:1,public_key:keys.publicKey,private_key:keys.privateKey},{onConflict:'id',ignoreDuplicates:true});if(insert.error)throw insert.error;const read=await admin.from('drill_push_config').select('*').eq('id',1).single();if(read.error)throw read.error;data=read.data}return data}
 async function canSend(userId:string,academyId:string){
@@ -28,6 +30,7 @@ Deno.serve(async(req)=>{
   const token=(req.headers.get('Authorization')||'').replace(/^Bearer\s+/i,'');
   const {data:user,error:authError}=await admin.auth.getUser(token);
   if(authError||!user?.user)return response({error:'unauthorized'},401);
+  if(!aal2(token))return response({error:'mfa_required'},403);
   const uid=user.user.id;
   const keys=await config();
   const jobs:Job[]=[];

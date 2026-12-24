@@ -2054,8 +2054,8 @@ function splashDone(ready){
   setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(), 450); }, wait);
 }
 function render(){
-  const LOGIN_SCREENS = ['entry','adminLogin','parentLogin'];
-  const view = {entry:vEntry, loading:vLoading, home:vHome, drill:vDrill, result:vResult, adminLogin:vAdminLogin, admin:vAdmin, adminStudent:vAdminStudent, flash:vFlash, join:vJoin, pending:vPending, academies:vAcademies, noAcademy:vNoAcademy, parentLogin:vParentLogin, parent:vParent, consent:vConsent, guardian:vGuardian, privacy:vPrivacy}[S.screen]();
+  const LOGIN_SCREENS = ['entry','adminLogin','parentLogin','mfa'];
+  const view = {entry:vEntry, loading:vLoading, home:vHome, drill:vDrill, result:vResult, adminLogin:vAdminLogin, admin:vAdmin, adminStudent:vAdminStudent, flash:vFlash, join:vJoin, pending:vPending, academies:vAcademies, noAcademy:vNoAcademy, parentLogin:vParentLogin, parent:vParent, consent:vConsent, guardian:vGuardian, privacy:vPrivacy, mfa:vMfa}[S.screen]();
   const _key = S.screen+'|'+(S.tab||'')+'|'+(S.adminTab||''), _enter = _key!==render._key; render._key=_key;
   app.innerHTML = (LOGIN_SCREENS.includes(S.screen) ? `<div class="login">${view}</div>` : view) + themeSheet() + helpSheet() + (S.screen==='admin'?lessonSheet()+cfgSheet():'');
   app.querySelectorAll('[data-help]').forEach(b=>b.onclick=()=>{ S.helpOpen=b.dataset.help; render(); });
@@ -2065,7 +2065,7 @@ function render(){
   splashDone(S.screen!=='loading');
   app.querySelectorAll('[data-modepick]').forEach(b=>b.onclick=()=>{ loc().theme=b.dataset.modepick; saveLoc(); applyTheme(); render(); });
   app.querySelectorAll('[data-accentpick]').forEach(b=>b.onclick=()=>{ loc().accent=b.dataset.accentpick; saveLoc(); applyTheme(); render(); });
-  bind(); bindSchedule(); bindFlash(); bindTTBoard(); bindTTWeek(); bindCfg();
+  bind(); bindSchedule(); bindFlash(); bindTTBoard(); bindTTWeek(); bindCfg(); bindMfa();
 }
 const GEAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 const LOGO = '<svg class="logo" viewBox="8 -656 3280 672" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 0V-24L80 -34H97L173 -24V0ZM60 0 264 -652H360L564 0H384L233 -516H250L246 -502L95 0ZM144 -208V-236H419V-208ZM308 0V-24L420 -40H528L612 -24V0Z M658.0 0V-24L762.0 -40H854.0L966.0 -24V0ZM716.0 0Q718.0 -39 719.5 -91.5Q721.0 -144 721.5 -200.5Q722.0 -257 722.0 -308V-351Q722.0 -402 721.5 -456.5Q721.0 -511 720.0 -562.0Q719.0 -613 717.0 -652H895.0Q893.0 -613 892.0 -562.0Q891.0 -511 890.5 -456.5Q890.0 -402 890.0 -351V-308Q890.0 -257 890.5 -200.5Q891.0 -144 892.0 -91.5Q893.0 -39 895.0 0ZM797.0 -272V-300H903.0Q938.0 -300 962.0 -322.5Q986.0 -345 998.0 -383.5Q1010.0 -422 1010.0 -471Q1010.0 -544 980.5 -584.0Q951.0 -624 900.0 -624H797.0V-652H898.0Q1002.0 -652 1063.5 -631.5Q1125.0 -611 1151.5 -571.0Q1178.0 -531 1178.0 -472Q1178.0 -417 1153.0 -371.5Q1128.0 -326 1068.0 -299.0Q1008.0 -272 902.0 -272ZM658.0 -628V-652H850.0V-612H762.0Z M1229.0 0V-24L1333.0 -40H1421.0V0ZM1287.0 0Q1289.0 -39 1290.5 -91.5Q1292.0 -144 1292.5 -200.5Q1293.0 -257 1293.0 -308V-351Q1293.0 -402 1292.5 -456.5Q1292.0 -511 1291.0 -562.0Q1290.0 -613 1288.0 -652H1466.0Q1464.0 -613 1463.0 -562.0Q1462.0 -511 1461.5 -456.5Q1461.0 -402 1461.0 -351V-308Q1461.0 -257 1461.5 -200.5Q1462.0 -144 1463.0 -91.5Q1464.0 -39 1466.0 0ZM1381.0 0V-28H1637.0L1603.0 -12L1685.0 -188H1709.0L1697.0 0ZM1381.0 -317V-349H1561.0V-317ZM1583.0 -220 1545.0 -324V-340L1583.0 -444H1605.0V-220ZM1229.0 -628V-652H1421.0V-612H1333.0ZM1669.0 -476 1586.0 -640 1621.0 -624H1357.0V-652H1681.0L1693.0 -476Z M1772.0 0V-24L1876.0 -40H1968.0L2072.0 -24V0ZM1830.0 0Q1832.0 -39 1833.5 -91.5Q1835.0 -144 1835.5 -200.5Q1836.0 -257 1836.0 -308V-351Q1836.0 -402 1835.5 -456.5Q1835.0 -511 1834.0 -562.0Q1833.0 -613 1831.0 -652H2009.0Q2007.0 -613 2006.0 -562.0Q2005.0 -511 2004.5 -456.5Q2004.0 -402 2004.0 -351V-308Q2004.0 -257 2004.5 -200.5Q2005.0 -144 2006.0 -91.5Q2007.0 -39 2009.0 0ZM2288.0 12Q2225.0 12 2188.5 -11.0Q2152.0 -34 2138.0 -88L2108.0 -200Q2100.0 -230 2089.5 -255.0Q2079.0 -280 2061.5 -295.0Q2044.0 -310 2016.0 -310H1916.0V-336H2025.0Q2071.0 -336 2094.5 -355.5Q2118.0 -375 2126.0 -408.0Q2134.0 -441 2134.0 -479Q2134.0 -553 2107.0 -588.5Q2080.0 -624 2027.0 -624H1914.0V-652H2028.0Q2173.0 -652 2233.5 -609.0Q2294.0 -566 2294.0 -491Q2294.0 -446 2259.5 -406.5Q2225.0 -367 2161.5 -342.5Q2098.0 -318 2011.0 -317V-324Q2086.0 -320 2135.5 -310.5Q2185.0 -301 2214.5 -285.0Q2244.0 -269 2261.0 -245.5Q2278.0 -222 2289.0 -190L2350.0 -13L2296.0 -40L2396.0 -24V0Q2378.0 4 2360.0 6.5Q2342.0 9 2324.0 10.5Q2306.0 12 2288.0 12ZM1772.0 -628V-652H1964.0V-612H1876.0Z M2437.0 0V-24L2505.0 -34H2522.0L2598.0 -24V0ZM2485.0 0 2689.0 -652H2785.0L2989.0 0H2809.0L2658.0 -516H2675.0L2671.0 -502L2520.0 0ZM2569.0 -208V-236H2844.0V-208ZM2733.0 0V-24L2845.0 -40H2953.0L3037.0 -24V0Z"/><rect style="fill:var(--cta)" x="3134" y="-150" width="150" height="150"/></svg>';
@@ -4547,6 +4547,66 @@ openAdmin = async function(){
     await API.adminLogout(); go('adminLogin'); S.err='학원 정보를 불러오지 못했어요. 서버 설정(apera_v2.sql)이 끝났는지, 인터넷이 연결됐는지 확인해 주세요.'; render();
   }
 };
+/* ===== 2단계 인증 (선생님·원장·운영자) — 서버 쪽 규칙은 sql/2026-12-25_admin_mfa.sql =====
+   비밀번호만으로는 학생 정보를 볼 수 없다. 처음 한 번 인증 앱을 등록하고, 다음 로그인부터 6자리 숫자를 넣는다.
+   한 번 인증한 기기는 로그아웃할 때까지 다시 묻지 않는다. */
+Object.assign(API, {
+  async mfaState(){
+    if(DEMO) return {step:'ok'};
+    const lv = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if(lv.error) throw lv.error;
+    if(lv.data.currentLevel==='aal2') return {step:'ok'};
+    const {data,error} = await sb.auth.mfa.listFactors(); if(error) throw error;
+    const done = data.totp.find(f=>f.status==='verified');
+    if(done) return {step:'verify', id:done.id};
+    // 등록하다 그만둔 것은 지우고 새로 만든다
+    for(const f of data.all.filter(f=>f.factor_type==='totp'&&f.status!=='verified')){ const r=await sb.auth.mfa.unenroll({factorId:f.id}); if(r.error) throw r.error; }
+    const en = await sb.auth.mfa.enroll({factorType:'totp', issuer:'아페라', friendlyName:'인증 앱'}); if(en.error) throw en.error;
+    return {step:'enroll', id:en.data.id, qr:en.data.totp.qr_code, secret:en.data.totp.secret, uri:en.data.totp.uri};
+  },
+  async mfaVerify(id, code){
+    const {error} = await sb.auth.mfa.challengeAndVerify({factorId:id, code});
+    if(error) throw new Error(error.status===429 ? 'too_many' : error.status>=400&&error.status<500 ? 'bad_code' : 'network');
+  }
+});
+const openAdminAcademy = openAdmin;
+openAdmin = async function(){
+  if(DEMO || S.academy) return openAdminAcademy();
+  S.screen='loading'; render();
+  try{ S.mfa = await API.mfaState(); }
+  catch(e){ go('adminLogin'); S.err='로그인을 확인하지 못했어요. 인터넷 연결을 확인하고 다시 로그인해 주세요.'; render(); return; }
+  if(S.mfa.step==='ok'){ S.mfa=null; return openAdminAcademy(); }
+  go('mfa'); document.getElementById('mfaCode')?.focus();
+};
+function vMfa(){
+  const m=S.mfa||{}, first=m.step==='enroll';
+  return `${masthead(first?'처음 한 번 등록':'', '2단계 인증')}
+  ${first?`<section class="join"><p class="lede">학생 정보를 지키기 위해 비밀번호 말고 하나를 더 확인해요. 휴대폰에 <b>Google Authenticator</b> 같은 인증 앱을 깔고 아래 QR 코드를 찍어 주세요.</p>
+    <img id="mfaQr" alt="인증 앱 등록용 QR 코드" width="200" height="200" style="display:block;margin:16px auto;background:#fff;padding:10px;border-radius:8px;box-sizing:content-box">
+    <p class="hint">지금 이 휴대폰에 등록하려면 <a id="mfaUri">인증 앱에서 바로 열기</a>를 누르거나, 인증 앱에서 '설정 키 입력'을 고르고 아래 글자를 넣으세요.</p>
+    <p class="mono" style="word-break:break-all;user-select:all;text-align:center">${esc(m.secret||'')}</p></section>`
+   :`<p class="lede">인증 앱에서 '아페라'에 나온 숫자 6자리를 넣어 주세요.</p>`}
+  <form id="mfaForm" class="form" novalidate>
+    <label class="field"><span>인증 앱에 나온 숫자 6자리</span><input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+  </form>
+  ${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:''}
+  <div class="actions"><button class="btn" type="submit" form="mfaForm" ${S.busy?'disabled':''}>${S.busy?'확인하는 중…':first?'등록하기':'확인'}</button>
+    ${first?'':`<p class="hint">휴대폰을 바꿨거나 인증 앱을 지웠다면 아페라 운영자에게 초기화를 부탁하세요.</p>`}
+    <div class="linkrow"><button data-act="adminOut">로그아웃</button>${themeLink()}</div></div>`;
+}
+function bindMfa(){
+  if(S.screen!=='mfa'||!S.mfa) return;
+  const qr=document.getElementById('mfaQr'), uri=document.getElementById('mfaUri'), f=document.getElementById('mfaForm');
+  if(qr) qr.src=S.mfa.qr;
+  if(uri&&/^otpauth:\/\//.test(S.mfa.uri||'')) uri.href=S.mfa.uri;
+  f.onsubmit=async e=>{ e.preventDefault(); if(S.busy) return;
+    const code=document.getElementById('mfaCode').value.replace(/\D/g,'');
+    const fail=msg=>{ S.busy=false; S.err=msg; render(); document.getElementById('mfaCode')?.focus(); };
+    if(code.length!==6) return fail('숫자 6자리를 넣어 주세요.');
+    S.busy=true; S.err=''; render();
+    try{ await API.mfaVerify(S.mfa.id, code); S.busy=false; S.mfa=null; openAdmin(); }
+    catch(err){ fail(err.message==='bad_code'?'숫자가 맞지 않아요. 인증 앱에 지금 나온 숫자를 넣어 주세요.':err.message==='too_many'?'너무 여러 번 시도했어요. 잠시 뒤에 다시 해 주세요.':'확인하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+  };
+}
 function vAcademies(){
   const list=S.academies||[];
   return `${masthead(S.myEmail?esc(S.myEmail):'', S.isAdmin?'운영자':'학원 선택')}
