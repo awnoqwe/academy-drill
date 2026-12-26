@@ -1606,6 +1606,8 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 #app[data-screen="drill"] .verdict.bad h3{color:var(--bad)}
 #app[data-screen="drill"] .verdict.mid h3{color:var(--mid)}
 #app[data-screen="drill"] .drill-actions{margin-top:auto}
+/* ===== PC: 맨 위 여백. 스크롤하면 위 막대는 그대로 위에 붙는다 ===== */
+@media (min-width:900px){.wrap:not(:has(> .login)){padding-top:32px}}
 
 </style>
 
