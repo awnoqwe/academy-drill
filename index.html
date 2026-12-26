@@ -448,6 +448,11 @@ body{overflow-x:clip}
 .fc-toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);max-width:min(90vw,440px);padding:11px 18px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:15px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:200}
 .fc-toast.on{opacity:1;transform:translate(-50%,0)}
 .fc-toast.bad{background:#b3261e;color:#fff}
+.dl-bar{position:fixed;left:50%;bottom:calc(var(--dl-up,16px) + 12px);transform:translateX(-50%);width:min(calc(100vw - 32px),440px);box-sizing:border-box;padding:12px 14px;border-radius:14px;background:var(--ink);color:var(--paper);box-shadow:0 6px 24px rgba(0,0,0,.28);z-index:190;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.4}
+.dl-row{display:flex;align-items:center;gap:12px}.dl-row>div{flex:1;min-width:0}
+.dl-row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dl-row small{opacity:.75;font-variant-numeric:tabular-nums}
+.dl-bar button{flex:none;min-height:40px;padding:0 12px;border:0;border-radius:10px;background:color-mix(in srgb,var(--paper) 16%,transparent);color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.dl-track{height:4px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--paper) 22%,transparent)}.dl-track i{display:block;height:100%;width:0;background:var(--cta);transition:width .15s}
 .katex{font-size:1.08em}
 .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0;margin:.4em 0}
 .fc-front .katex-display,.trigger .katex-display{margin:.2em 0}
@@ -6280,6 +6285,58 @@ Object.assign(API, {
     const {error}=await sb.from('materials').delete().eq('id',m.id); if(error) throw error;
   }
 });
+/* --- 내려받기: 하단 막대에 진행률을 보여 준다. 화면을 옮겨도 계속 받는다(막대는 #app 밖에 있다). --- */
+let DL=null;
+const libIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+function dlDraw(){
+  let el=document.getElementById('dlBar');
+  if(!DL){ el?.remove(); return; }
+  if(!el){ el=document.createElement('section'); el.id='dlBar'; el.className='dl-bar'; el.setAttribute('aria-label','내려받기'); document.body.append(el); }
+  const d=DL, pct=d.total?Math.min(100,Math.floor(d.got/d.total*100)):0;
+  if(el.dataset.st!==d.st){   // 단계가 바뀔 때만 새로 그린다(받는 동안에는 숫자와 막대만 움직인다)
+    el.dataset.st=d.st;
+    const btn={load:[['stop','취소']], save:[['save','저장'],['close','닫기']], done:[['close','닫기']], fail:[['retry','다시'],['close','닫기']]}[d.st];
+    el.innerHTML=`<div class="dl-row"><div><b></b><small role="status"></small></div>${btn.map(([k,n])=>`<button type="button" data-dl="${k}">${n}</button>`).join('')}</div>${d.st==='load'?'<div class="dl-track" role="progressbar" aria-label="내려받기 진행률" aria-valuemin="0" aria-valuemax="100"><i></i></div>':''}`;
+    el.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>({stop:dlClose, close:dlClose, retry:dlRetry, save:dlSave})[b.dataset.dl]());
+  }
+  el.querySelector('b').textContent=d.name;
+  const t=d.st==='load' ? (d.total?`${pct}% · ${libSize(d.got)} / ${libSize(d.total)}`:`${libSize(d.got)} 받는 중`) : d.st==='save' ? '다 받았어요. 저장을 눌러 주세요.' : d.st==='done' ? '다 받았어요. 기기의 다운로드에서 확인하세요.' : '받지 못했어요. 인터넷 연결을 확인해 주세요.';
+  const sm=el.querySelector('small'); if(sm.textContent!==t) sm.textContent=t;
+  const tr=el.querySelector('.dl-track'); if(tr){ tr.setAttribute('aria-valuenow',pct); tr.firstChild.style.width=pct+'%'; }
+  const nav=app.querySelector('.nav-bottom'), box=nav&&getComputedStyle(nav).position==='fixed'?nav.getBoundingClientRect():null;   // 하단 메뉴를 가리지 않게 그 위에 띄운다
+  el.style.setProperty('--dl-up', (box&&box.height&&box.top>innerHeight/2 ? innerHeight-box.top : 4)+'px');
+}
+function dlClose(){ const d=DL; DL=null; clearTimeout(d?.timer); d?.ctl?.abort(); if(d?.blobUrl) setTimeout(()=>URL.revokeObjectURL(d.blobUrl), 60000); dlDraw(); }
+function dlRetry(){
+  const d=DL; dlClose();
+  if(libStale()||LIB.status!=='ready'){ libLoad('자료를 새로 불러왔어요. 다시 눌러 주세요.'); return; }
+  const m=LIB.items.find(x=>x.id===d.id); if(m) dlStart(m);
+}
+async function dlSave(){   // 아이폰은 받은 파일을 공유 창의 '파일에 저장'으로 남긴다
+  const d=DL; try{ await navigator.share({files:[d.file]}); if(DL===d) dlClose(); }catch(e){ if(e?.name!=='AbortError'&&DL===d) dlPut(d); }
+}
+function dlPut(d){
+  d.blobUrl ||= URL.createObjectURL(d.file); const a=document.createElement('a'); a.href=d.blobUrl; a.download=d.name; document.body.append(a); a.click(); a.remove();
+  d.st='done'; dlDraw(); d.timer=setTimeout(()=>{ if(DL===d) dlClose(); }, 5000);
+}
+async function dlStart(m){
+  if(DL?.st==='load'){ if(DL.id!==m.id) flToast('지금 받는 파일이 끝나면 눌러 주세요.'); return; }
+  if(DL) dlClose();
+  const d=DL={id:m.id, name:m.file_name||m.title+'.pdf', st:'load', got:0, total:m.size||0, ctl:new AbortController()}; dlDraw();
+  let quiet=0; const alive=()=>{ clearTimeout(quiet); quiet=setTimeout(()=>d.ctl.abort(), 30000); };   // 30초 동안 한 조각도 안 오면 실패로 본다
+  try{
+    alive(); const res=await fetch(libUrl(m.url), {signal:d.ctl.signal, cache:'no-store'}); if(!res.ok) throw new Error('http '+res.status);
+    d.total=+res.headers.get('content-length')||d.total;
+    const parts=[];
+    if(res.body?.getReader){ const rd=res.body.getReader(); for(;;){ const {done,value}=await rd.read(); if(done) break; alive(); parts.push(value); d.got+=value.length; if(DL===d) dlDraw(); } }
+    else parts.push(await res.arrayBuffer());
+    if(DL!==d) return;
+    d.file=new File(parts, d.name, {type:'application/pdf'});
+    if(m.size && d.file.size!==m.size) throw new Error('size');   // 중간에 끊긴 파일은 저장하지 않는다
+    if(libIOS() && navigator.canShare?.({files:[d.file]})){ d.st='save'; dlDraw(); } else dlPut(d);
+  }catch(e){ if(DL===d){ d.st='fail'; dlDraw(); } }
+  finally{ clearTimeout(quiet); }
+}
 /* --- 학생 --- */
 async function libLoad(note=''){
   const owner=S.me.id; LIB={owner, status:'loading', items:[], at:0, ttl:3600, note:''};
@@ -6301,7 +6358,7 @@ function vLib(){
   ${LIB.items.length?`<div class="hw-list">${LIB.items.map(m=>{ const u=libUrl(m.url), file=m.kind==='file';
     return `<article class="hw-item lib-item"><div class="schedule-meta"><span>${file?'PDF · '+libSize(m.size):libVideo(m.url)?'영상':'링크'}</span><span class="schedule-date">${fmtDate(m.created)}</span></div>
       <h2>${esc(m.title)}</h2>${m.memo?`<p>${esc(m.memo)}</p>`:''}
-      <div class="schedule-btns">${!u?'<span class="note">지금은 열 수 없는 파일이에요. 선생님께 말해 주세요.</span>':`<a class="btn sm" data-libgo target="_blank" rel="noopener noreferrer" href="${esc(u)}">${file?'열기':libVideo(m.url)?'영상 보기':'링크 열기'}</a>${file?`<a class="btn sm alt" data-libgo href="${esc(libDown(m))}" download="${esc(m.file_name||m.title+'.pdf')}">다운로드</a>`:''}`}</div></article>`; }).join('')}</div>`
+      <div class="schedule-btns">${!u?'<span class="note">지금은 열 수 없는 파일이에요. 선생님께 말해 주세요.</span>':`<a class="btn sm" data-libgo target="_blank" rel="noopener noreferrer" href="${esc(u)}">${file?'열기':libVideo(m.url)?'영상 보기':'링크 열기'}</a>${file?`<a class="btn sm alt" data-libgo data-libdl="${esc(m.id)}" href="${esc(libDown(m))}" download="${esc(m.file_name||m.title+'.pdf')}">다운로드</a>`:''}`}</div></article>`; }).join('')}</div>`
   :'<p class="lede" style="padding:14px 0">아직 올라온 자료가 없어요.</p>'}`;
 }
 /* --- 선생님 --- */
@@ -6339,12 +6396,13 @@ function bindLib(){
   const q=sel=>app.querySelectorAll(sel);
   q('[data-act=adminRefresh]').forEach(b=>b.addEventListener('click',()=>{ S.la=null; }));
   q('[data-act=adminOut]').forEach(b=>b.addEventListener('click',()=>{ S.la=null; }));
-  q('[data-act=logout]').forEach(b=>b.addEventListener('click',()=>{ LIB={owner:'',status:'idle',items:[],at:0,ttl:3600,note:''}; }));
+  q('[data-act=logout]').forEach(b=>b.addEventListener('click',()=>{ if(DL) dlClose(); LIB={owner:'',status:'idle',items:[],at:0,ttl:3600,note:''}; }));
   if(S.screen==='home'&&S.tab==='lib'&&S.me){
     if(LIB.owner!==S.me.id||LIB.status==='idle'||libStale()) queueMicrotask(()=>{ if(S.me&&(LIB.owner!==S.me.id||LIB.status==='idle'||libStale())) libLoad(); });
     q('[data-lib=reload]').forEach(b=>b.onclick=()=>libLoad());
     // 임시 링크가 만료됐으면 새로 받은 뒤 다시 누르게 한다
-    q('[data-libgo]').forEach(a=>a.addEventListener('click',e=>{ if(libStale()){ e.preventDefault(); libLoad('자료를 새로 불러왔어요. 다시 눌러 주세요.'); } }));
+    q('[data-libgo]').forEach(a=>a.addEventListener('click',e=>{ if(libStale()){ e.preventDefault(); libLoad('자료를 새로 불러왔어요. 다시 눌러 주세요.'); return; }
+      const m=a.dataset.libdl&&LIB.items.find(x=>x.id===a.dataset.libdl); if(m&&window.AbortController&&window.File){ e.preventDefault(); dlStart(m); } }));
     return;
   }
   if(!(S.screen==='admin'&&S.adminTab==='lib'&&S.admin&&!S.ownerMode)) return;
