@@ -18,8 +18,9 @@ document.querySelector('link[rel=manifest]').href=p+'manifest.webmanifest';docum
 <script>try{var L=JSON.parse(localStorage.getItem('academy-drill-v3'))||{},t={paper:'light',ink:'dark'}[L.theme]||L.theme;document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');document.documentElement.setAttribute('data-accent',L.accent||'blue');if(L.fs==='l'||L.fs==='xl')document.documentElement.setAttribute('data-fs',L.fs)}catch(e){}</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://clorhqiyjtutvzacumyk.supabase.co" crossorigin>
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Serif+KR:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Serif+KR:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}
 
@@ -299,6 +300,7 @@ button.row{width:100%;border:0;border-bottom:1px solid var(--rule);background:no
 button.row:hover{background:var(--hover)}
 .fc-deckrow small{font-family:var(--f-body);font-size:12px}
 .fc-item .qt{font-weight:600}
+.fc-item{content-visibility:auto;contain-intrinsic-size:auto 130px}   /* 카드 수천 장 덱: 화면 밖 카드는 보일 때 그린다(찾기 Ctrl+F는 그대로 된다) */
 .fc-backline{margin:0;font-family:var(--f-serif);font-size:14px;color:var(--muted);white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .fc-edit{border:1px solid var(--rule);padding:14px;background:var(--sheet)}
 /* 카드 구성(필드): 항목별로 그린 카드 */
@@ -1621,7 +1623,7 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 <div class="wrap" id="app"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" media="print" onload="this.media='all'">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" onload="window.mathReady&&window.mathReady()"></script>
 <script>
 /* ===== 설정 =====
@@ -2008,7 +2010,7 @@ const API = {
       const qna = db.qna.map(q=>({id:q.id, body:q.body, answer:q.answer, created_at:q.created_at, card_id:q.card_id, student_id:q.sid, photos:q.photos||[], reports:((db.qnaReports||{})[q.id]||[]).length}));
       return {students: Object.values(db.students).map(s=>({...s, approved:s.approved!==false})), cards: demoCards(), entryCode: DEMO_CODE, qna, teacherName: loc().demoTeacher||'김건'};
     }
-    const {data:{user}} = await sb.auth.getUser(), aid = AID();
+    const {data:{session}} = await sb.auth.getSession(), user = session?.user, aid = AID();
     if(!aid) throw new Error('not_teacher');
     const [st, cd, se, qs, qr] = await Promise.all([
       sb.from('students').select('*').eq('academy_id', aid),
@@ -2066,7 +2068,9 @@ function render(){
   const LOGIN_SCREENS = ['entry','adminLogin','parentLogin','mfa'];
   const view = {entry:vEntry, loading:vLoading, home:vHome, drill:vDrill, result:vResult, adminLogin:vAdminLogin, admin:vAdmin, adminStudent:vAdminStudent, flash:vFlash, join:vJoin, pending:vPending, academies:vAcademies, noAcademy:vNoAcademy, parentLogin:vParentLogin, parent:vParent, consent:vConsent, guardian:vGuardian, privacy:vPrivacy, mfa:vMfa}[S.screen]();
   const _key = S.screen+'|'+(S.tab||'')+'|'+(S.adminTab||''), _enter = _key!==render._key; render._key=_key;
+  const heights = fcHeights();
   app.innerHTML = (LOGIN_SCREENS.includes(S.screen) ? `<div class="login">${view}</div>` : view) + themeSheet() + helpSheet() + (S.screen==='admin'?lessonSheet()+cfgSheet():'');
+  if(heights) fcHeightsBack(heights);
   app.querySelectorAll('[data-help]').forEach(b=>b.onclick=()=>{ S.helpOpen=b.dataset.help; render(); });
   app.querySelectorAll('[data-help-close]').forEach(b=>b.onclick=()=>{ S.helpOpen=null; render(); });
   app.dataset.screen=S.screen;
@@ -2075,6 +2079,16 @@ function render(){
   app.querySelectorAll('[data-modepick]').forEach(b=>b.onclick=()=>{ loc().theme=b.dataset.modepick; saveLoc(); applyTheme(); render(); });
   app.querySelectorAll('[data-accentpick]').forEach(b=>b.onclick=()=>{ loc().accent=b.dataset.accentpick; saveLoc(); applyTheme(); render(); });
   bind(); bindSchedule(); bindFlash(); bindTTBoard(); bindTTWeek(); bindCfg(); bindMfa();
+}
+// 긴 카드 목록 아래쪽을 보다가 화면을 다시 그리면, 화면 밖 카드는 높이가 어림값으로 돌아가 자리가 밀린다. 그리기 전 높이를 새 칸에 그대로 물려준다.
+function fcHeights(){
+  const it=app.querySelectorAll('.fc-item'); if(!it.length || it[0].getBoundingClientRect().top>=0) return null;
+  return new Map(Array.from(it, e=>[e.dataset.cid, e.offsetHeight]));
+}
+function fcHeightsBack(hs){
+  const it=app.querySelectorAll('.fc-item'); if(!it.length) return;
+  const c=getComputedStyle(it[0]), pad=['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth'].reduce((a,k)=>a+parseFloat(c[k]),0);
+  it.forEach(e=>{ const h=hs.get(e.dataset.cid); if(h) e.style.containIntrinsicSize='auto '+(h-pad)+'px'; });
 }
 const GEAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 const LOGO = '<svg class="logo" viewBox="8 -656 3280 672" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 0V-24L80 -34H97L173 -24V0ZM60 0 264 -652H360L564 0H384L233 -516H250L246 -502L95 0ZM144 -208V-236H419V-208ZM308 0V-24L420 -40H528L612 -24V0Z M658.0 0V-24L762.0 -40H854.0L966.0 -24V0ZM716.0 0Q718.0 -39 719.5 -91.5Q721.0 -144 721.5 -200.5Q722.0 -257 722.0 -308V-351Q722.0 -402 721.5 -456.5Q721.0 -511 720.0 -562.0Q719.0 -613 717.0 -652H895.0Q893.0 -613 892.0 -562.0Q891.0 -511 890.5 -456.5Q890.0 -402 890.0 -351V-308Q890.0 -257 890.5 -200.5Q891.0 -144 892.0 -91.5Q893.0 -39 895.0 0ZM797.0 -272V-300H903.0Q938.0 -300 962.0 -322.5Q986.0 -345 998.0 -383.5Q1010.0 -422 1010.0 -471Q1010.0 -544 980.5 -584.0Q951.0 -624 900.0 -624H797.0V-652H898.0Q1002.0 -652 1063.5 -631.5Q1125.0 -611 1151.5 -571.0Q1178.0 -531 1178.0 -472Q1178.0 -417 1153.0 -371.5Q1128.0 -326 1068.0 -299.0Q1008.0 -272 902.0 -272ZM658.0 -628V-652H850.0V-612H762.0Z M1229.0 0V-24L1333.0 -40H1421.0V0ZM1287.0 0Q1289.0 -39 1290.5 -91.5Q1292.0 -144 1292.5 -200.5Q1293.0 -257 1293.0 -308V-351Q1293.0 -402 1292.5 -456.5Q1292.0 -511 1291.0 -562.0Q1290.0 -613 1288.0 -652H1466.0Q1464.0 -613 1463.0 -562.0Q1462.0 -511 1461.5 -456.5Q1461.0 -402 1461.0 -351V-308Q1461.0 -257 1461.5 -200.5Q1462.0 -144 1463.0 -91.5Q1464.0 -39 1466.0 0ZM1381.0 0V-28H1637.0L1603.0 -12L1685.0 -188H1709.0L1697.0 0ZM1381.0 -317V-349H1561.0V-317ZM1583.0 -220 1545.0 -324V-340L1583.0 -444H1605.0V-220ZM1229.0 -628V-652H1421.0V-612H1333.0ZM1669.0 -476 1586.0 -640 1621.0 -624H1357.0V-652H1681.0L1693.0 -476Z M1772.0 0V-24L1876.0 -40H1968.0L2072.0 -24V0ZM1830.0 0Q1832.0 -39 1833.5 -91.5Q1835.0 -144 1835.5 -200.5Q1836.0 -257 1836.0 -308V-351Q1836.0 -402 1835.5 -456.5Q1835.0 -511 1834.0 -562.0Q1833.0 -613 1831.0 -652H2009.0Q2007.0 -613 2006.0 -562.0Q2005.0 -511 2004.5 -456.5Q2004.0 -402 2004.0 -351V-308Q2004.0 -257 2004.5 -200.5Q2005.0 -144 2006.0 -91.5Q2007.0 -39 2009.0 0ZM2288.0 12Q2225.0 12 2188.5 -11.0Q2152.0 -34 2138.0 -88L2108.0 -200Q2100.0 -230 2089.5 -255.0Q2079.0 -280 2061.5 -295.0Q2044.0 -310 2016.0 -310H1916.0V-336H2025.0Q2071.0 -336 2094.5 -355.5Q2118.0 -375 2126.0 -408.0Q2134.0 -441 2134.0 -479Q2134.0 -553 2107.0 -588.5Q2080.0 -624 2027.0 -624H1914.0V-652H2028.0Q2173.0 -652 2233.5 -609.0Q2294.0 -566 2294.0 -491Q2294.0 -446 2259.5 -406.5Q2225.0 -367 2161.5 -342.5Q2098.0 -318 2011.0 -317V-324Q2086.0 -320 2135.5 -310.5Q2185.0 -301 2214.5 -285.0Q2244.0 -269 2261.0 -245.5Q2278.0 -222 2289.0 -190L2350.0 -13L2296.0 -40L2396.0 -24V0Q2378.0 4 2360.0 6.5Q2342.0 9 2324.0 10.5Q2306.0 12 2288.0 12ZM1772.0 -628V-652H1964.0V-612H1876.0Z M2437.0 0V-24L2505.0 -34H2522.0L2598.0 -24V0ZM2485.0 0 2689.0 -652H2785.0L2989.0 0H2809.0L2658.0 -516H2675.0L2671.0 -502L2520.0 0ZM2569.0 -208V-236H2844.0V-208ZM2733.0 0V-24L2845.0 -40H2953.0L3037.0 -24V0Z"/><rect style="fill:var(--cta)" x="3134" y="-150" width="150" height="150"/></svg>';
@@ -2538,9 +2552,10 @@ function quick(kind){
 async function openAdmin(){
   S.screen='loading'; render();
   try{
-    S.admin = await API.adminData(); CARDS = S.admin.cards; go('admin');
+    const base = API.adminData(); if(!S.fa) flAdminLoad();   // 카드도 기다리지 않고 같이 받기 시작한다
+    S.admin = await base; CARDS = S.admin.cards; go('admin');
   }catch(e){
-    S.admin = null; S.academy = null; await API.adminLogout();
+    S.admin = null; S.academy = null; S.fa = null; await API.adminLogout();
     go('adminLogin');
     S.err = e.message==='not_teacher' ? '선생님으로 지정된 계정이 아니에요. 설정 SQL에서 이 계정을 선생님으로 등록해 주세요.' : '기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
     render();
@@ -2910,18 +2925,28 @@ function flOverlay(states, newToday, items){
   (items||[]).forEach(p=>{ if(!p||!p.card||!p.state) return; states[p.card]=flStateOf(p.state); if(p.kind==='new' && p.at>=since) newToday.add(p.card); });
 }
 async function flLoad(){
-  const owner=S.me.id; FC={owner, status:'loading', decks:[], cards:[], states:{}, newToday:new Set(), saveFail:'', flushing:false};
+  const owner=S.me.id, my=FC={owner, status:'loading', decks:[], cards:[], states:{}, newToday:new Set(), saveFail:'', flushing:false, during:[]};
+  // 지난번에 받은 카드가 이 기기에 있으면 그걸로 먼저 열고, 새 카드·기록은 뒤에서 받아 바꾼다
+  const f=loc().flashSnap;
+  if(f?.sid===owner && f.grade===S.me.grade && f.cards?.length){
+    const nt=new Set(f.day===flDayStart()?f.newToday:[]), st={...f.states}; flOverlay(st, nt, flPending(owner));
+    Object.assign(FC, {status:'ready', decks:f.decks, cards:f.cards, states:st, newToday:nt}); if(S.screen==='home') render();
+  }
   try{
     // 밀린 기록을 먼저 보내고(최대 4초 기다림) 서버 상태를 받는다
     if(flPending(owner).length && S.scheduleToken) await Promise.race([flFlush(), new Promise(r=>setTimeout(r,4000))]);
-    if(FC.owner!==owner) return;
+    if(FC!==my || my.owner!==owner) return;
     const before=[...flPending(owner)];
-    const d=await API.flashLoad(); if(FC.owner!==owner) return;
-    flOverlay(d.states, d.newToday, [...before, ...flPending(owner).filter(x=>!before.includes(x))]);
-    Object.assign(FC, d, {status:'ready'}); flFlush();
+    const d=await API.flashLoad(); if(FC!==my || my.owner!==owner) return;
+    // 받는 사이에 답한 카드(FC.during)는 이미 서버에 보냈더라도 다시 얹는다
+    flOverlay(d.states, d.newToday, [...new Set([...before, ...flPending(owner), ...my.during])].sort((a,b)=>a.at-b.at));
+    Object.assign(FC, d, {status:'ready', during:null}); flFlush();
   }
-  catch(e){ if(FC.owner!==owner) return; FC.status=flErr(e); }
+  catch(e){ if(FC!==my || my.owner!==owner) return; FC.during=null; FC.status=flErr(e); }
   if(S.screen==='home') render();
+  else if(S.screen==='flash' && FC.status==='ready' && S.fl?.cur && !FC.cards.some(c=>c.id===S.fl.cur)){   // 보던 카드를 선생님이 지웠다
+    do flShowNext(); while(S.fl.cur && !FC.cards.some(c=>c.id===S.fl.cur)); render();
+  }
 }
 /* 저장 대기열: 인터넷이 끊겨도 답이 사라지지 않게 기기에 먼저 적어 두고 순서대로 보낸다.
    문제·카드 묶음(수백 KB)과 같은 칸에 두면 그 칸 저장이 실패할 때 대기열까지 같이 사라지므로 작은 칸에 따로 둔다. */
@@ -3058,7 +3083,7 @@ function flAnswer(rating){
   flPending().push({log:flUuid(), card:c.id, rating, kind:r.kind, before:r.before, elapsed:Math.min(now-f.t0,3600000), at:now,
     state:{queue:r.state.queue, step:r.state.step, ivl:r.state.ivl, ease:r.state.ease, reps:r.state.reps, lapses:r.state.lapses, due:new Date(r.state.due).toISOString(), log_ivl:r.logIvl,
       stability:r.state.stab, difficulty:r.state.diff, last_review:new Date(r.state.last).toISOString()}});
-  flPendSave(); flFlush();
+  FC.during?.push(flPending().at(-1)); flPendSave(); flFlush();
   flShowNext(); render(); window.scrollTo(0,0);
 }
 function vFlash(){
@@ -3233,8 +3258,14 @@ function flFieldsHint(e){ if(flFieldsErr(e)) e.userMsg="카드 구성 기능을 
 Object.assign(API, {
   async flashAdmin(){
     if(DEMO){ const f=flDemo().flash; return {decks:f.decks.slice().sort((a,b)=>a.sort-b.sort), cards:f.cards.slice().sort((a,b)=>a.sort-b.sort), stats:flStatsDemo()}; }
-    // 카드는 1000장씩 나눠 끝까지 받는다(Supabase는 한 번에 최대 1000줄만 돌려준다)
-    const allCards=async()=>{ const out=[]; for(let k=0;;k+=1000){ const r=await sb.from('flash_cards').select('*').eq('academy_id',AID()).order('sort').order('created_at').order('id').range(k,k+999); if(r.error) return r; out.push(...r.data); if(r.data.length<1000) return {data:out}; } };
+    // 카드를 id 첫 글자로 여덟 묶음으로 나눠 동시에 받는다. 서버는 줄마다 권한을 확인해서, 1000장씩 건너뛰며 받으면 같은 카드를 여러 번 확인하느라 느리다.
+    // 한 번에 최대 1000줄만 오므로, 묶음이 가득 차면 마지막 id 다음부터 이어 받는다. 순서는 받은 뒤 맞춘다(sort → 만든 때 → id).
+    const part=async k=>{ const out=[], hex=n=>n.toString(16)+'0000000-0000-0000-0000-000000000000';
+      for(let last='';;){ let q=sb.from('flash_cards').select('*').eq('academy_id',AID()); q = last ? q.gt('id',last) : q.gte('id',hex(k*2)); if(k<7) q=q.lt('id',hex(k*2+2));
+        const r=await q.order('id').limit(1000); if(r.error) return r; out.push(...r.data); if(r.data.length<1000) return {data:out}; last=r.data[r.data.length-1].id; } };
+    const cmp=(a,b)=>a<b?-1:a>b?1:0;
+    const allCards=async()=>{ const rs=await Promise.all([0,1,2,3,4,5,6,7].map(part)), bad=rs.find(r=>r.error); if(bad) return bad;
+      return {data:rs.flatMap(r=>r.data).sort((a,b)=>a.sort-b.sort||cmp(a.created_at,b.created_at)||cmp(a.id,b.id))}; };
     const [d,c,s] = await Promise.all([sb.from('flash_decks').select('*').eq('academy_id',AID()).order('sort').order('created_at'), allCards(), sb.rpc('flash_admin_stats',{p_academy:AID()})]);
     const e=d.error||c.error||s.error; if(e) throw e;
     return {decks:d.data, cards:c.data.map(x=>({...x,links:x.links||[]})), stats:s.data};
@@ -3308,10 +3339,11 @@ function flStatsLater(){
 // 쓰던 카드 글: 화면이 새로 그려져도 남도록 카드마다 따로 둔다(저장하거나 취소하면 지운다)
 const flDraftKey = () => S.fedit==='new' ? 'new:'+S.fdeck : S.fedit;
 async function flAdminLoad(){
-  S.fa={status:'loading'}; render();
-  try{ const d=await API.flashAdmin(); S.fa={status:'ready', ...d, msg:'', err:''}; }
-  catch(e){ S.fa={status:flErr(e)==='missing'?'missing':'error'}; }
-  render();
+  const mine=S.fa={status:'loading'}; render();
+  let next; try{ const d=await API.flashAdmin(); next={status:'ready', ...d, msg:'', err:''}; }
+  catch(e){ next={status:flErr(e)==='missing'?'missing':'error'}; }
+  if(S.fa!==mine) return;   // 받는 사이에 다른 학원으로 옮겼거나 나갔다
+  S.fa=next; render();
 }
 const flGradesLabel = g => g.length===6 ? '전 학년' : g.join('·');
 function flGradeChecks(sel){ return `<div class="schedule-targets">${GRADES.map(g=>`<label class="check"><input type="checkbox" name="grade" value="${g}" ${sel.includes(g)?'checked':''}>${g}</label>`).join('')}</div>`; }
@@ -3395,7 +3427,7 @@ function vAdminDeck(msg){
     <div class="schedule-btns"><button class="btn sm ${dirty?'':'alt'}" type="submit">덱 설정 저장</button>${dirty?'<span class="ff-dirty">카드 구성이 바뀌었어요 · 저장을 눌러야 적용돼요</span>':''}${S.fdel==='deck'?`<span class="selnote">덱과 카드 ${cards.length}장, 학생 기록까지 지울까요?</span><button class="linkbtn danger" type="button" data-fa="delDeck">지우기</button><button class="linkbtn" type="button" data-fa="cancelDel">취소</button>`:`<button class="linkbtn danger" type="button" data-fa="askDelDeck">덱 지우기</button>`}</div></form>
   ${form}
   <section style="display:flex;flex-direction:column;gap:8px"><div class="ask-meta"><span class="label">카드</span>${ed?'':'<button class="btn sm" data-fa="newCard">카드 추가</button>'}</div>
-    <div class="posts">${cards.map(c=>`<article class="post fc-item"><p class="qt">${mtx(c.front)}</p><p class="fc-backline">${mtx(c.back)}</p>
+    <div class="posts">${cards.map(c=>`<article class="post fc-item" data-cid="${esc(c.id)}"><p class="qt">${mtx(c.front)}</p><p class="fc-backline">${mtx(c.back)}</p>
       ${c.links.length?`<span class="ref">드릴 연결 · ${c.links.map(id=>{const q=CARDS.find(x=>x.id===id);return q?esc(q.tag):'(지운 문제)';}).join(', ')}</span>`:''}
       <div class="schedule-btns" style="justify-content:flex-end">${S.fdel===c.id?`<span class="selnote">이 카드와 학생 기록을 지울까요?</span><button class="linkbtn danger" data-fdelc="${esc(c.id)}">지우기</button><button class="linkbtn" data-fa="cancelDel">취소</button>`:`<button class="linkbtn danger" data-faskc="${esc(c.id)}">지우기</button><button class="linkbtn" data-fedit="${esc(c.id)}">고치기</button>`}</div></article>`).join('')||'<p class="lede" style="padding:12px 0">아직 카드가 없어요.</p>'}</div></section>
   <form id="fBulk" class="schedule-form"><h2 class="schedule-head">한꺼번에 추가</h2>
@@ -4053,10 +4085,10 @@ const flLoadOnline = flLoad;
 flLoad = async function(){
   await flLoadOnline();
   const L=loc(), sid=S.me?.id; if(!sid||FC.owner!==sid) return;
-  if(FC.status==='ready'){ try{ L.flashSnap={sid, decks:FC.decks, cards:FC.cards, states:FC.states, newToday:[...FC.newToday], day:flDayStart()}; saveLoc(); }catch(e){} }
+  if(FC.status==='ready'){ try{ L.flashSnap={sid, grade:S.me.grade, decks:FC.decks, cards:FC.cards, states:FC.states, newToday:[...FC.newToday], day:flDayStart()}; saveLoc(); }catch(e){} }
   else if(FC.status!=='missing' && L.flashSnap?.sid===sid){
     const f=L.flashSnap, nt=new Set(f.day===flDayStart()?f.newToday:[]); flOverlay(f.states, nt, flPending(sid));
-    Object.assign(FC,{status:'ready', decks:f.decks, cards:f.cards, states:f.states, newToday:nt, offline:true});
+    Object.assign(FC,{status:'ready', decks:f.decks, cards:f.cards, states:f.states, newToday:nt, offline:true, during:null});
     if(S.screen==='home') render();
   }
 };
@@ -4589,7 +4621,7 @@ Object.assign(API, {
     const {data,error} = await sb.rpc('admin_create_academy', {p_name:name, p_code:code, p_owner_email:email});
     if(error) throw new Error(/no_user/.test(error.message)?'no_user':/duplicate|unique/.test(error.message)?'dup_code':'network'); return data;
   },
-  async me(){ if(DEMO) return {email:'teacher@apera.kr'}; const {data:{user}} = await sb.auth.getUser(); return {email:user?.email||''}; }
+  async me(){ if(DEMO) return {email:'teacher@apera.kr'}; const {data:{session}} = await sb.auth.getSession(), user=session?.user; return {email:user?.email||''}; }
 });
 const roleTitle = a => !a ? '선생님' : a.role==='teacher' ? '선생님' : a.member===false ? '운영자' : '원장';
 async function selectAcademy(a){
