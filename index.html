@@ -443,6 +443,9 @@ body{overflow-x:clip}
 .stu .nm,.deck b,.post .qt,.unitrow .h b{font-weight:700}
 .fc-front{font-weight:900;font-size:26px}
 /* 수식 */
+.fc-toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);max-width:min(90vw,440px);padding:11px 18px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:15px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:200}
+.fc-toast.on{opacity:1;transform:translate(-50%,0)}
+.fc-toast.bad{background:#b3261e;color:#fff}
 .katex{font-size:1.08em}
 .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0;margin:.4em 0}
 .fc-front .katex-display,.trigger .katex-display{margin:.2em 0}
@@ -3236,6 +3239,10 @@ Object.assign(API, {
     const e=d.error||c.error||s.error; if(e) throw e;
     return {decks:d.data, cards:c.data.map(x=>({...x,links:x.links||[]})), stats:s.data};
   },
+  async flashStats(){
+    if(DEMO) return flStatsDemo();
+    const {data,error}=await sb.rpc('flash_admin_stats',{p_academy:AID()}); if(error) throw error; return data;
+  },
   async flashDeckSave(v){
     if(DEMO){ const f=flDemo().flash; if(v.id){ const w={...v}; if(w.fields===undefined) delete w.fields; Object.assign(f.decks.find(d=>d.id===v.id), w); saveLoc(); return v.id; } const id='dk-'+Date.now()+'-'+Math.random().toString(36).slice(2,6); f.decks.push({...v, id, sort:v.sort||f.decks.length+1}); saveLoc(); return id; }
     // fields가 undefined면 그대로 두고, null이면 기본 구성으로 되돌린다
@@ -3286,6 +3293,20 @@ function flStatsDemo(){
   out.cards=Object.values(by).filter(x=>x.n>=3).sort((a,b)=>b.again/b.n-a.again/a.n);
   return out;
 }
+/* 카드·덱 저장은 한 건씩 차례로 하고, 끝나면 바뀐 것만 S.fa에 반영한다(카드 전체를 다시 받지 않는다). 학생 통계는 저장이 뜸해지면 뒤에서 한 번만 새로 받는다. */
+let flQueue=Promise.resolve(), flStatsT=0, flToastT=0;
+function flToast(text, bad, hold){
+  let el=document.getElementById('fcToast');
+  if(!el){ el=document.createElement('div'); el.id='fcToast'; el.className='fc-toast'; el.setAttribute('role','status'); document.body.append(el); }
+  el.textContent=text; el.classList.toggle('bad',!!bad); el.classList.add('on');
+  clearTimeout(flToastT); if(!hold) flToastT=setTimeout(()=>el.classList.remove('on'), bad?6000:1800);
+}
+function flStatsLater(){
+  clearTimeout(flStatsT);
+  flStatsT=setTimeout(async()=>{ const A=S.fa; if(A?.status!=='ready') return; try{ const st=await API.flashStats(); if(S.fa===A) A.stats=st; }catch(e){} }, 4000);
+}
+// 쓰던 카드 글: 화면이 새로 그려져도 남도록 카드마다 따로 둔다(저장하거나 취소하면 지운다)
+const flDraftKey = () => S.fedit==='new' ? 'new:'+S.fdeck : S.fedit;
 async function flAdminLoad(){
   S.fa={status:'loading'}; render();
   try{ const d=await API.flashAdmin(); S.fa={status:'ready', ...d, msg:'', err:''}; }
@@ -3359,12 +3380,13 @@ function vAdminDeck(msg){
   // 카드 편집: 저장된 구성(saved) 기준으로 항목마다 칸 하나. 예전 카드는 첫 앞·뒤 항목에 글을 올려 둔다.
   const ev=cur?flCardVals(saved,cur):{};
   const fieldBox=(side,title)=>`<div class="fc-side ${side}"><span class="label">${title}</span>${saved.filter(f=>f.s===side).map(f=>`<label><span><b>${esc(f.n)}</b>${f.l?'<small class="dim"> · 카드에 항목 이름이 같이 보여요</small>':''}</span><textarea name="ff_${esc(f.id)}" rows="${f.k==='t'?3:2}" maxlength="4000">${esc(ev[f.id]||'')}</textarea></label>`).join('')}</div>`;
-  const form = ed ? `<form id="fCard" class="schedule-form fc-edit"><h2 class="schedule-head">${cur?'카드 고치기':'카드 추가'}</h2>
+  const saving=!!ed&&S.fsave===flDraftKey(), draft=!!ed&&!saving&&!!S.fdrafts?.[flDraftKey()];
+  const form = ed ? `<form id="fCard" class="schedule-form fc-edit"><h2 class="schedule-head">${cur?'카드 고치기':'카드 추가'}</h2>${draft?'<p class="note">아직 저장하지 않은 글이에요. 취소를 누르면 버려요.</p>':''}
     ${basic ? `<label>앞면 · 학생이 먼저 보는 쪽<textarea id="fcFront" name="ff_front" rows="2" required maxlength="2000">${esc(ev.front||'')}</textarea></label>
     <label>뒷면 · 정답과 설명 (줄바꿈 그대로 보여요)<textarea id="fcBack" name="ff_back" rows="4" required maxlength="4000">${esc(ev.back||'')}</textarea></label>`
     : fieldBox('f','앞면 · 학생이 먼저 보는 쪽')+fieldBox('b','뒷면 · 정답 보기를 누르면 보여요')+'<p class="note">비워 둔 항목은 카드에 나오지 않아요. 앞면·뒷면에 각각 하나는 적어야 해요.</p>'}
     ${drill.length?`<span class="label">연결할 드릴 문제 · 학생이 그 문제에서 막히면 이 카드를 바로 볼 수 있어요</span><div class="schedule-targets">${drill.map(q=>`<label class="check"><input type="checkbox" name="link" value="${esc(q.id)}" ${cur?.links.includes(q.id)?'checked':''}>${esc(q.tag)} · ${unitName(q.unit)}</label>`).join('')}</div>`:''}
-    <div class="schedule-btns"><button class="btn sm" type="submit">${cur?'저장':'추가'}</button><button class="linkbtn" type="button" data-fa="cancelEdit">취소</button></div></form>` : '';
+    <div class="schedule-btns"><button class="btn sm" type="submit" ${saving?'disabled':''}>${saving?'저장 중…':cur?'저장':'추가'}</button><button class="linkbtn" type="button" data-fa="cancelEdit" ${saving?'disabled':''}>취소</button></div></form>` : '';
   return `<div class="top"><button class="quit" data-fa="decks">← 덱 목록</button><span class="combo mono">${cards.length}장</span></div>${msg}
   <form id="fDeck" class="schedule-form"><label>덱 이름<input id="fdName2" name="name" required maxlength="40" value="${esc(d.name)}"></label>
     <span class="label">받을 학년</span>${flGradeChecks(d.grades)}
@@ -3479,17 +3501,27 @@ function bindFlash(){
     flStart('cram', null, linked.map(c=>c.id), 'drill');
   });
   // 선생님
-  const A=S.fa, done=async(job,ok)=>{ A.err=''; try{ await job(); const keep={msg:typeof ok==='function'?ok():ok}; const d=await API.flashAdmin(); S.fa={status:'ready',...d,err:'',...keep}; }catch(e){ A.err=e?.userMsg||'저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'; A.msg=''; if(e?.userMsg){ try{ const d=await API.flashAdmin(); S.fa={status:'ready',...d,err:A.err,msg:''}; }catch(_){} } } render(); };
+  const A=S.fa, done=(job,ok)=>{ flToast('저장 중…',false,true); return flQueue=flQueue.then(async()=>{ A.err=''; try{ await job(); const keep={msg:typeof ok==='function'?ok():ok}; const d=await API.flashAdmin(); S.fa={status:'ready',...d,err:'',...keep}; }catch(e){ A.err=e?.userMsg||'저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'; A.msg=''; if(e?.userMsg){ try{ const d=await API.flashAdmin(); S.fa={status:'ready',...d,err:A.err,msg:''}; }catch(_){} } } render(); }).then(()=>{ if(S.fa?.err) flToast(S.fa.err,true); else flToast('저장했어요.'); }); };
+  // 카드·덱 한 건 저장: job이 끝나면 apply로 화면 목록만 고친다. key는 저장 중인 카드 칸(flDraftKey)
+  const quick=(job,apply,ok,key)=>{ const aid=AID(), edit=S.fedit; if(A){ A.err=''; A.msg=''; } if(key) S.fsave=key; flToast('저장 중…',false,true);
+    return flQueue=flQueue.then(async()=>{
+      try{ const res=await job(); if(AID()===aid&&S.fa?.status==='ready'){ apply(S.fa,res); S.fa.msg=ok; S.fa.err=''; } flToast(ok); flStatsLater(); }
+      catch(e){ const m=e?.userMsg||'저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'; if(S.fa){ S.fa.err=m; S.fa.msg=''; } flToast(m,true); }
+      if(key&&S.fsave===key) S.fsave=null;
+      if(S.screen!=='admin'||S.adminTab!=='flash') return;
+      // 그사이 다른 카드를 쓰고 있으면 화면을 다시 그리지 않는다(한글 입력이 끊긴다). 목록은 다음에 그릴 때 맞춰진다.
+      if(S.fedit&&!(key&&S.fedit===edit)&&document.activeElement?.closest?.('#fCard')) return;
+      render(); }); };
   const grades=f=>Array.from(f.querySelectorAll('[name=grade]:checked')).map(x=>x.value);
   q('[data-fa]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.fa;
     if(a==='reload') flAdminLoad();
-    else if(a==='decks'){ S.fdeck=null; S.fedit=null; S.fdel=null; S.fbulk=''; S.fbulkNote=''; A.msg=''; A.err=''; render(); }
+    else if(a==='decks'){ if(!S.fsave) S.fdrafts={}; S.fdeck=null; S.fedit=null; S.fdel=null; S.fbulk=''; S.fbulkNote=''; A.msg=''; A.err=''; render(); }
     else if(a==='newCard'){ S.fedit='new'; render(); }
-    else if(a==='cancelEdit'){ S.fedit=null; render(); }
+    else if(a==='cancelEdit'){ if(S.fdrafts) delete S.fdrafts[flDraftKey()]; S.fedit=null; render(); }
     else if(a==='askDelDeck'){ S.fdel='deck'; render(); }
     else if(a==='cancelDel'){ S.fdel=null; render(); }
-    else if(a==='delDeck'){ const id=S.fdeck; S.fdeck=null; S.fdel=null; done(()=>API.flashDeckDelete(id),'덱을 지웠어요.'); }
+    else if(a==='delDeck'){ const id=S.fdeck; S.fdel=null; quick(()=>API.flashDeckDelete(id), F=>{ F.decks=F.decks.filter(d=>d.id!==id); F.cards=F.cards.filter(c=>c.deck_id!==id); if(S.fdeck===id){ S.fdeck=null; S.fedit=null; } }, '덱을 지웠어요.'); }
   });
   // 파일 하나를 덱 하나에 넣는다. 덱에 이미 있는 앞면은 건너뛰거나(over면 뒷면만 바꿈) 새 카드는 넣고 id를 돌려준다.
   const fiPut=async(r, deck, over)=>{
@@ -3581,7 +3613,7 @@ function bindFlash(){
   q('[data-fmap]').forEach(sel=>sel.onchange=()=>{ S.fmap[+sel.dataset.fmap]=sel.value; render(); });
   q('[data-fedit]').forEach(b=>b.onclick=()=>{ S.fedit=b.dataset.fedit; render(); document.getElementById('fCard')?.scrollIntoView({block:'start'}); });
   q('[data-faskc]').forEach(b=>b.onclick=()=>{ S.fdel=b.dataset.faskc; render(); });
-  q('[data-fdelc]').forEach(b=>b.onclick=()=>{ const id=b.dataset.fdelc; S.fdel=null; done(()=>API.flashCardDelete(id),'카드를 지웠어요.'); });
+  q('[data-fdelc]').forEach(b=>b.onclick=()=>{ const id=b.dataset.fdelc; S.fdel=null; quick(()=>API.flashCardDelete(id), F=>{ F.cards=F.cards.filter(c=>c.id!==id); if(S.fedit===id) S.fedit=null; if(S.fdrafts) delete S.fdrafts[id]; }, '카드를 지웠어요.'); });
   const nd=document.getElementById('fDeckNew');
   if(nd){
     nd.elements.namedItem('name').required=false;
@@ -3637,15 +3669,29 @@ function bindFlash(){
     const fs=S.ffs?flCloneFields(S.ffs).map(f=>({...f, n:f.n.trim()})):undefined;
     if(fs&&!flFieldsOk(fs)){ A.err=fs.some(f=>!f.n)?'항목 이름을 모두 써 주세요.':'앞면과 뒷면에 항목이 하나씩은 있어야 해요.'; A.msg=''; return render(); }
     if(fs){ const names=fs.map(f=>f.n); if(new Set(names).size!==names.length){ A.err='항목 이름이 겹쳐요. 서로 다르게 써 주세요.'; A.msg=''; return render(); } }
-    S.ffs=null; S.fmap=null;
-    done(()=>API.flashDeckSave({id:S.fdeck, name, grades:g, new_per_day:Math.max(0,Math.min(200,n||0)), fields:fs}), '덱 설정을 저장했어요.'); };
-  const cf=document.getElementById('fCard'); if(cf) cf.onsubmit=e=>{ e.preventDefault();
+    const id=S.fdeck, v={name, grades:g, new_per_day:Math.max(0,Math.min(200,n||0))}, sent=S.ffs;
+    quick(()=>API.flashDeckSave({id, ...v, fields:fs}), F=>{ const d=F.decks.find(x=>x.id===id); if(d) Object.assign(d, v, fs?{fields:flIsDefault(fs)?null:flCloneFields(fs)}:{}); if(S.ffs===sent){ S.ffs=null; S.fmap=null; } }, '덱 설정을 저장했어요.'); };
+  const cf=document.getElementById('fCard');
+  const keepDraft=()=>{ const o={v:{}, links:Array.from(cf.querySelectorAll('[name=link]:checked')).map(x=>x.value)}; cf.querySelectorAll('textarea').forEach(t=>{ o.v[t.name]=t.value; }); (S.fdrafts ||= {})[flDraftKey()]=o; };
+  if(cf){
+    const o=S.fdrafts?.[flDraftKey()];
+    if(o){ cf.querySelectorAll('textarea').forEach(t=>{ if(t.name in o.v) t.value=o.v[t.name]; }); cf.querySelectorAll('[name=link]').forEach(x=>{ x.checked=o.links.includes(x.value); }); }
+    if(S.fsave===flDraftKey()) cf.querySelectorAll('textarea').forEach(t=>t.readOnly=true);
+    cf.oninput=keepDraft;
+  }
+  if(cf) cf.onsubmit=e=>{ e.preventDefault();
     const fs=flFields(curDeck), vals={}; fs.forEach(f=>{ vals[f.id]=cf.elements.namedItem('ff_'+f.id)?.value||''; });
     const c=flMakeCard(fs, vals);
     if(!c.front||!c.back){ A.err=flIsDefault(fs)?'앞면과 뒷면을 모두 써 주세요.':'앞면 항목과 뒷면 항목을 하나씩은 써 주세요.'; A.msg=''; return render(); }
     if(c.front.length>2000||c.back.length>4000){ A.err='너무 길어요. 앞면은 2000자, 뒷면은 모두 합쳐 4000자까지예요.'; A.msg=''; return render(); }
-    const links=Array.from(cf.querySelectorAll('[name=link]:checked')).map(x=>x.value), id=S.fedit==='new'?null:S.fedit; S.fedit=null;
-    done(()=>API.flashCardsSave([{id, deck_id:S.fdeck, ...c, links}]), id?'카드를 고쳤어요.':'카드를 추가했어요.'); };
+    const links=Array.from(cf.querySelectorAll('[name=link]:checked')).map(x=>x.value), ed=S.fedit, id=ed==='new'?null:ed, deck_id=S.fdeck, key=flDraftKey();
+    if(S.fsave===key) return;
+    keepDraft(); const btn=cf.querySelector('[type=submit]'); btn.disabled=true; btn.textContent='저장 중…'; cf.querySelector('[data-fa=cancelEdit]').disabled=true; cf.querySelectorAll('textarea').forEach(t=>t.readOnly=true);
+    quick(()=>API.flashCardsSave([{id, deck_id, ...c, links}]), (F,ids)=>{
+      const v={front:c.front, back:c.back, links, fields:c.fields&&Object.keys(c.fields).length?c.fields:null};
+      if(id){ const x=F.cards.find(y=>y.id===id); if(x) Object.assign(x,v); } else if(ids[0]&&!F.cards.some(y=>y.id===ids[0])) F.cards.push({id:ids[0], deck_id, ...v});
+      delete S.fdrafts[key]; if(S.fedit===ed&&S.fdeck===deck_id) S.fedit=null;
+    }, id?'카드를 고쳤어요.':'카드를 추가했어요.', key); };
   const bf=document.getElementById('fBulk');
   if(bf){
     const ta=bf.elements.namedItem('bulk'), note=document.getElementById('fcFileNote');
@@ -3666,7 +3712,8 @@ function bindFlash(){
       const have=new Set(A.cards.filter(c=>c.deck_id===S.fdeck).map(c=>c.front.trim())), rows=[]; let dup=0;
       conv.cards.forEach(x=>{ if(have.has(x.front)){ dup++; return; } have.add(x.front); rows.push({deck_id:S.fdeck, ...x, links:[]}); });
       if(!rows.length){ A.err=''; A.msg=`${dup}장 모두 이 덱에 이미 있는 앞면이라 건너뛰었어요.${conv.skipped?` 앞면이나 뒷면이 빈 ${conv.skipped}줄은 넣지 않았어요.`:''}`; return render(); }
-      done(async()=>{ await API.flashCardsSave(rows); S.fbulk=''; S.fbulkNote=''; S.fmap=null; }, `카드 ${rows.length}장을 추가했어요.${dup?` 이미 있는 앞면 ${dup}장은 건너뛰었어요.`:''}${conv.skipped?` 앞면이나 뒷면이 빈 ${conv.skipped}줄은 넣지 않았어요.`:''}`); };
+      bf.querySelector('[type=submit]').disabled=true;
+      quick(()=>API.flashCardsSave(rows), (F,ids)=>{ const have=new Set(F.cards.map(c=>c.id)); rows.forEach((x,k)=>{ if(ids[k]&&!have.has(ids[k])) F.cards.push({...x, id:ids[k]}); }); S.fbulk=''; S.fbulkNote=''; S.fmap=null; }, `카드 ${rows.length}장을 추가했어요.${dup?` 이미 있는 앞면 ${dup}장은 건너뛰었어요.`:''}${conv.skipped?` 앞면이나 뒷면이 빈 ${conv.skipped}줄은 넣지 않았어요.`:''}`); };
   }
 }
 /* 안키 텍스트 가져오기와 같은 규칙: 줄마다 카드 하나, 첫 칸 앞면·둘째 칸 뒷면(셋째 칸부터는 뒷면에 줄을 바꿔 붙인다).
