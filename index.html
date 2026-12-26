@@ -448,6 +448,12 @@ body{overflow-x:clip}
 .fc-toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);max-width:min(90vw,440px);padding:11px 18px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:15px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:200}
 .fc-toast.on{opacity:1;transform:translate(-50%,0)}
 .fc-toast.bad{background:#b3261e;color:#fff}
+/* 자료실 카드: 윗줄은 종류·날짜, 아랫줄은 제목(왼쪽)과 열기·다운로드(오른쪽 아래). 안내 글은 그 밑 */
+#app .hw-item.lib-item{padding:13px 14px 13px 16px;gap:6px}
+#app .lib-foot{display:flex;align-items:flex-end;gap:12px}#app .lib-foot h2{flex:1;min-width:0;align-self:center}
+#app .lib-foot .schedule-btns{flex:none;margin:0;gap:6px;flex-wrap:nowrap}#app .lib-foot .btn.sm{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 13px;font-size:14px;line-height:1;white-space:nowrap}
+.lib-wk>summary{display:flex;align-items:center;gap:8px;padding:12px 2px;cursor:pointer;list-style:none;font:800 17px/1.35 var(--f-body)}.lib-wk>summary::-webkit-details-marker{display:none}
+.lib-wk>summary small{font-weight:600;font-size:13px;color:var(--muted)}.lib-wk>summary::after{content:"";margin-left:auto;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}.lib-wk[open]>summary::after{transform:rotate(225deg)}
 .dl-bar{position:fixed;left:50%;bottom:calc(var(--dl-up,16px) + 12px);transform:translateX(-50%);width:min(calc(100vw - 32px),440px);box-sizing:border-box;padding:12px 14px;border-radius:14px;background:var(--ink);color:var(--paper);box-shadow:0 6px 24px rgba(0,0,0,.28);z-index:190;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.4}
 .dl-row{display:flex;align-items:center;gap:12px}.dl-row>div{flex:1;min-width:0}
 .dl-row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dl-row small{opacity:.75;font-variant-numeric:tabular-nums}
@@ -6350,15 +6356,26 @@ async function libLoad(note=''){
   LIB=next; draw();
 }
 const libStale = () => LIB.status==='ready' && Date.now()-LIB.at > (LIB.ttl-120)*1000;
+// 제목에 'N주차'가 있으면 그 앞까지(예: 정관 물리 2주차)를 이름으로 묶는다. 새로 올린 묶음이 위, 묶음 안은 올린 순서대로. 주차가 없는 자료는 맨 아래에 그냥 보인다.
+function libWeeks(items){
+  const by=new Map(), etc=[], at=m=>+new Date(m.created);
+  items.forEach(m=>{ const w=/^(.*?\d+\s*주\s*차)[\s·:,_-]*(.*)$/.exec(m.title.trim()); if(!w){ etc.push({m, name:m.title}); return; }
+    const key=w[1].replace(/\s+/g,' ').replace(/(\d+) ?주 ?차$/,'$1주차'); if(!by.has(key)) by.set(key,[]); by.get(key).push({m, name:w[2]||m.title}); });
+  const gs=[...by].map(([key,list])=>({key, list:list.sort((a,b)=>at(a.m)-at(b.m)), last:Math.max(...list.map(x=>at(x.m)))})).sort((a,b)=>b.last-a.last);
+  if(gs[0]) gs[0].first=true;
+  return etc.length ? [...gs, {key:'', list:etc}] : gs;
+}
+const libWkOpen = g => S.libwk?.[g.key] ?? !!g.first;   // 가장 최근 주차만 펼쳐 둔다. 직접 여닫은 것은 그대로 둔다
+const libCards = list => `<div class="hw-list">${list.map(({m,name})=>{ const u=libUrl(m.url), file=m.kind==='file';
+    return `<article class="hw-item lib-item"><div class="schedule-meta"><span>${file?'PDF · '+libSize(m.size):libVideo(m.url)?'영상':'링크'}</span><span class="schedule-date">${fmtDate(m.created)}</span></div>
+      <div class="lib-foot"><h2>${esc(name)}</h2>
+      <div class="schedule-btns">${!u?'<span class="note">지금은 열 수 없는 파일이에요. 선생님께 말해 주세요.</span>':`<a class="btn sm" data-libgo target="_blank" rel="noopener noreferrer" href="${esc(u)}">${file?'열기':libVideo(m.url)?'영상 보기':'링크 열기'}</a>${file?`<a class="btn sm alt" data-libgo data-libdl="${esc(m.id)}" href="${esc(libDown(m))}" download="${esc(m.file_name||m.title+'.pdf')}">다운로드</a>`:''}`}</div></div>${m.memo?`<p>${esc(m.memo)}</p>`:''}</article>`; }).join('')}</div>`;
 function vLib(){
   if(LIB.owner!==S.me.id||LIB.status==='idle'||LIB.status==='loading') return '<p class="lede" style="padding:14px 0">자료를 불러오는 중…</p>';
   if(LIB.status!=='ready') return '<div class="ask-box"><p class="lede">자료를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p><button class="btn alt" data-lib="reload">다시 불러오기</button></div>';
   return `<div class="ask-meta"><span class="label">${S.me.grade} 자료 ${LIB.items.length}개</span><button class="linkbtn" data-lib="reload">새로고침</button></div>
   ${LIB.note?`<p class="schedule-success" role="status">${esc(LIB.note)}</p>`:''}
-  ${LIB.items.length?`<div class="hw-list">${LIB.items.map(m=>{ const u=libUrl(m.url), file=m.kind==='file';
-    return `<article class="hw-item lib-item"><div class="schedule-meta"><span>${file?'PDF · '+libSize(m.size):libVideo(m.url)?'영상':'링크'}</span><span class="schedule-date">${fmtDate(m.created)}</span></div>
-      <h2>${esc(m.title)}</h2>${m.memo?`<p>${esc(m.memo)}</p>`:''}
-      <div class="schedule-btns">${!u?'<span class="note">지금은 열 수 없는 파일이에요. 선생님께 말해 주세요.</span>':`<a class="btn sm" data-libgo target="_blank" rel="noopener noreferrer" href="${esc(u)}">${file?'열기':libVideo(m.url)?'영상 보기':'링크 열기'}</a>${file?`<a class="btn sm alt" data-libgo data-libdl="${esc(m.id)}" href="${esc(libDown(m))}" download="${esc(m.file_name||m.title+'.pdf')}">다운로드</a>`:''}`}</div></article>`; }).join('')}</div>`
+  ${LIB.items.length?libWeeks(LIB.items).map(g=>g.key?`<details class="lib-wk" data-libwk="${esc(g.key)}" ${libWkOpen(g)?'open':''}><summary>${esc(g.key)} <small>${g.list.length}개</small></summary>${libCards(g.list)}</details>`:libCards(g.list)).join('')
   :'<p class="lede" style="padding:14px 0">아직 올라온 자료가 없어요.</p>'}`;
 }
 /* --- 선생님 --- */
@@ -6378,7 +6395,7 @@ function vAdminLib(){
     <div class="seg full" role="group" aria-label="자료 종류" style="--n:2">${[['file','PDF 파일'],['link','영상·링크']].map(([k,n])=>`<button type="button" data-lakind="${k}" aria-pressed="${d.kind===k}" ${dis}>${n}</button>`).join('')}</div>
     ${d.kind==='file'?`<label class="btn alt lib-file">${d.file?`${esc(d.file.name)} · ${libSize(d.file.size)}`:'PDF 고르기 (20MB까지)'}<input id="libFile" type="file" accept="application/pdf,.pdf" ${dis}></label>`
       :`<label>주소<input id="libUrl" inputmode="url" maxlength="1000" placeholder="유튜브 주소를 붙여 넣으세요" value="${esc(d.url)}" ${dis}></label>`}
-    <label>제목<input id="libTitle" maxlength="100" placeholder="예: 1학기 중간고사 대비 프린트" value="${esc(d.title)}" ${dis}></label>
+    <label>제목<input id="libTitle" maxlength="100" placeholder="예: 물리 2주차 개념서 (주차를 쓰면 주차별로 묶여요)" value="${esc(d.title)}" ${dis}></label>
     <label>안내 (선택)<textarea id="libMemo" rows="2" maxlength="500" placeholder="예: 3쪽까지 풀어 오기" ${dis}>${esc(d.memo)}</textarea></label>
     <span class="label">볼 학년</span>${flGradeChecks(d.grades)}
     <button type="button" class="linkbtn" data-la="grades" style="align-self:flex-start" ${dis}>${d.grades.length===GRADES.length?'모두 해제':'전 학년 고르기'}</button>
@@ -6399,6 +6416,7 @@ function bindLib(){
   q('[data-act=logout]').forEach(b=>b.addEventListener('click',()=>{ if(DL) dlClose(); LIB={owner:'',status:'idle',items:[],at:0,ttl:3600,note:''}; }));
   if(S.screen==='home'&&S.tab==='lib'&&S.me){
     if(LIB.owner!==S.me.id||LIB.status==='idle'||libStale()) queueMicrotask(()=>{ if(S.me&&(LIB.owner!==S.me.id||LIB.status==='idle'||libStale())) libLoad(); });
+    q('[data-libwk]').forEach(d=>d.ontoggle=()=>{ (S.libwk ||= {})[d.dataset.libwk]=d.open; });
     q('[data-lib=reload]').forEach(b=>b.onclick=()=>libLoad());
     // 임시 링크가 만료됐으면 새로 받은 뒤 다시 누르게 한다
     q('[data-libgo]').forEach(a=>a.addEventListener('click',e=>{ if(libStale()){ e.preventDefault(); libLoad('자료를 새로 불러왔어요. 다시 눌러 주세요.'); return; }
