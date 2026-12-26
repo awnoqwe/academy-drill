@@ -448,12 +448,18 @@ body{overflow-x:clip}
 .fc-toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);max-width:min(90vw,440px);padding:11px 18px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:15px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:200}
 .fc-toast.on{opacity:1;transform:translate(-50%,0)}
 .fc-toast.bad{background:#b3261e;color:#fff}
-/* 자료실 카드: 윗줄은 종류·날짜, 아랫줄은 제목(왼쪽)과 열기·다운로드(오른쪽 아래). 안내 글은 그 밑 */
-#app .hw-item.lib-item{padding:13px 14px 13px 16px;gap:6px}
-#app .lib-foot{display:flex;align-items:flex-end;gap:12px}#app .lib-foot h2{flex:1;min-width:0;align-self:center}
-#app .lib-foot .schedule-btns{flex:none;margin:0;gap:6px;flex-wrap:nowrap}#app .lib-foot .btn.sm{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 13px;font-size:14px;line-height:1;white-space:nowrap}
-.lib-wk>summary{display:flex;align-items:center;gap:8px;padding:12px 2px;cursor:pointer;list-style:none;font:800 17px/1.35 var(--f-body)}.lib-wk>summary::-webkit-details-marker{display:none}
-.lib-wk>summary small{font-weight:600;font-size:13px;color:var(--muted)}.lib-wk>summary::after{content:"";margin-left:auto;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}.lib-wk[open]>summary::after{transform:rotate(225deg)}
+/* 자료실: 고른 자료를 위에 크게, 같은 주차 자료와 지난 주차는 아래 목록으로 */
+.lib-cv{position:relative;display:block;overflow:hidden;background:var(--bg);color:var(--fg)}.lib-cv svg{position:absolute;left:0;width:100%}.lib-cv i{position:absolute;right:.04em;bottom:-.1em;font:800 1em/1 var(--f-body);letter-spacing:-.06em;color:transparent;-webkit-text-stroke:.024em var(--fg)}
+.lib-top{border-radius:20px;overflow:hidden;background:var(--sheet);border:1px solid var(--glass-line)}.lib-top>.lib-cv{height:190px;font-size:210px}.lib-top>.lib-cv svg{height:200%;top:-34%}
+.lib-main{padding:16px 18px 18px;display:flex;flex-direction:column;gap:4px}.lib-main small{font-size:13px;color:var(--muted)}.lib-main h2{font:800 26px/1.3 var(--f-body);margin:0;letter-spacing:-.02em;overflow-wrap:anywhere}.lib-main p{margin:10px 0 0;font:15px/1.65 var(--f-body);color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.lib-act{display:flex;gap:9px;margin-top:12px}.lib-act .btn{flex:1;width:auto;min-width:0;min-height:46px;padding:0 10px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:15.5px;text-decoration:none}
+.lib-list{display:flex;flex-direction:column;gap:4px}.lib-row{display:flex;align-items:center;gap:6px}
+.lib-row>button{flex:1;min-width:0;display:flex;align-items:center;gap:13px;padding:6px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.lib-row>button:hover{background:var(--hover)}
+.lib-row .lib-cv{flex:none;width:96px;height:60px;border-radius:10px;font-size:66px}.lib-row .lib-cv svg{height:227%;top:-36%}
+.lib-row b{display:block;font-size:16px;line-height:1.35;overflow-wrap:anywhere}.lib-row small{font-size:13px;color:var(--muted)}
+.lib-dn{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--sheet);border:1px solid var(--glass-line);color:var(--ink)}
+.lib-wk>summary{display:flex;align-items:center;gap:8px;padding:12px 6px;cursor:pointer;list-style:none;font:800 17px/1.35 var(--f-body)}.lib-wk>summary::-webkit-details-marker{display:none}
+.lib-wk>summary small{font-weight:600;font-size:13px;color:var(--muted)}.lib-wk>summary::after{content:"";margin:0 6px 4px auto;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}.lib-wk[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
 .dl-bar{position:fixed;left:50%;bottom:calc(var(--dl-up,16px) + 12px);transform:translateX(-50%);width:min(calc(100vw - 32px),440px);box-sizing:border-box;padding:12px 14px;border-radius:14px;background:var(--ink);color:var(--paper);box-shadow:0 6px 24px rgba(0,0,0,.28);z-index:190;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.4}
 .dl-row{display:flex;align-items:center;gap:12px}.dl-row>div{flex:1;min-width:0}
 .dl-row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dl-row small{opacity:.75;font-variant-numeric:tabular-nums}
@@ -6362,21 +6368,43 @@ function libWeeks(items){
   items.forEach(m=>{ const w=/^(.*?\d+\s*주\s*차)[\s·:,_-]*(.*)$/.exec(m.title.trim()); if(!w){ etc.push({m, name:m.title}); return; }
     const key=w[1].replace(/\s+/g,' ').replace(/(\d+) ?주 ?차$/,'$1주차'); if(!by.has(key)) by.set(key,[]); by.get(key).push({m, name:w[2]||m.title}); });
   const gs=[...by].map(([key,list])=>({key, list:list.sort((a,b)=>at(a.m)-at(b.m)), last:Math.max(...list.map(x=>at(x.m)))})).sort((a,b)=>b.last-a.last);
-  if(gs[0]) gs[0].first=true;
   return etc.length ? [...gs, {key:'', list:etc}] : gs;
 }
-const libWkOpen = g => S.libwk?.[g.key] ?? !!g.first;   // 가장 최근 주차만 펼쳐 둔다. 직접 여닫은 것은 그대로 둔다
-const libCards = list => `<div class="hw-list">${list.map(({m,name})=>{ const u=libUrl(m.url), file=m.kind==='file';
-    return `<article class="hw-item lib-item"><div class="schedule-meta"><span>${file?'PDF · '+libSize(m.size):libVideo(m.url)?'영상':'링크'}</span><span class="schedule-date">${fmtDate(m.created)}</span></div>
-      <div class="lib-foot"><h2>${esc(name)}</h2>
-      <div class="schedule-btns">${!u?'<span class="note">지금은 열 수 없는 파일이에요. 선생님께 말해 주세요.</span>':`<a class="btn sm" data-libgo target="_blank" rel="noopener noreferrer" href="${esc(u)}">${file?'열기':libVideo(m.url)?'영상 보기':'링크 열기'}</a>${file?`<a class="btn sm alt" data-libgo data-libdl="${esc(m.id)}" href="${esc(libDown(m))}" download="${esc(m.file_name||m.title+'.pdf')}">다운로드</a>`:''}`}</div></div>${m.memo?`<p>${esc(m.memo)}</p>`:''}</article>`; }).join('')}</div>`;
+/* 표지: 주차마다 색을 돌려 쓰고, 물리는 그 주 내용을 그린 그림을 쓴다. 새 주차 그림은 LIB_ART에 더한다. 그림이 없으면 주차 숫자를 크게 보여 준다. */
+const LIB_COL=[['#1746c9','#dbe6ff','#0f2f8a','#cfdcff'],['#b3391c','#ffe3d6','#7d2410','#ffd6c4'],['#0f7352','#d3f3e6','#0a4f39','#c4ecdc'],['#6a3bb5','#eadfff','#48267f','#dccbff'],['#97600a','#ffecc9','#684206','#ffe2b0']];
+const libSvg = s => `<svg viewBox="0 0 120 170" preserveAspectRatio="xMidYMin slice" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true">${s}</svg>`;
+const LIB_ANS='<path d="M34 64l18 19 36-42" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>', LIB_PLAY='<circle cx="60" cy="62" r="25" stroke-width="2"/><path d="M53 49l21 13-21 13z" fill="currentColor"/>';
+const LIB_ART=[
+  // 전기력선(+에서 −로) · 점전하의 거리에 따른 전위
+  {re:/물리 1주차$/, a:[-62,-40,-20,0,20,40,62].map(k=>`<path d="M30 62C44 ${62-k*1.5} 76 ${62-k*1.5} 90 62"/>`).join('')+'<circle cx="30" cy="62" r="8" fill="currentColor"/><circle cx="90" cy="62" r="8" fill="var(--bg)"/><path d="M86 62h8" stroke-width="2"/><path d="M26 62h8M30 58v8" stroke="var(--bg)" stroke-width="2"/>',
+   b:'<path d="M14 100H112M22 110V24" stroke-width="1.6"/><path d="M28 28C32 72 60 88 110 93" stroke-width="2.6"/><path d="M46 100V72H22M78 100V88H22" stroke-dasharray="3 3"/><circle cx="46" cy="72" r="4.5" fill="currentColor"/><circle cx="78" cy="87.5" r="4.5" fill="currentColor"/>'},
+  // 화면 밖으로 나오는 전류 둘레의 자기장(반시계) · 들어가는 자기장 속 양전하의 원운동
+  {re:/물리 2주차$/, a:[16,28,41,55,70,86].map(r=>`<circle cx="60" cy="62" r="${r}" opacity="${(1-r/110).toFixed(2)}"/>`).join('')+'<circle cx="60" cy="62" r="8" fill="currentColor"/><circle cx="60" cy="62" r="2.6" fill="var(--bg)" stroke="none"/><path d="M86.5 30.5l1.5 7.2 5.7-5.7zM33.5 93.5l-1.5-7.2-5.7 5.7z" fill="currentColor" stroke="none"/>',
+   b:[14,37,60,83,106].map(x=>[14,37,60,83,106,129].map(y=>`<path d="M${x-2.5} ${y-2.5}l5 5M${x+2.5} ${y-2.5}l-5 5" opacity=".45"/>`).join('')).join('')+'<path d="M-4 90H66A24 24 0 0 0 66 42" stroke-width="2.4"/><circle cx="66" cy="42" r="5" fill="currentColor"/><path d="M59 42H40l6-5m-6 5l6 5" stroke-width="2"/>'}
+];
+function libCover(g,{m,name}){
+  const n=+(/(\d+)주차$/.exec(g.key)||[])[1]||0, c=LIB_COL[n?(n===1?1:n===2?0:(n-1)%LIB_COL.length):0], art=LIB_ART.find(x=>x.re.test(g.key));
+  const ans=/정답|풀이|해설|답지/.test(name), work=/숙제|문제|테스트|시험/.test(name), link=m.kind!=='file';
+  const [bg,fg]=ans?[c[1],c[0]]:work||link?[c[2],c[3]]:[c[0],c[1]];
+  return `<span class="lib-cv" style="--bg:${bg};--fg:${fg}" aria-hidden="true">${ans?libSvg(LIB_ANS):link?libSvg(LIB_PLAY):art?libSvg(work?art.b:art.a):`<i>${n||'PDF'}</i>`}</span>`;
+}
+const LIB_DN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/></svg>', LIB_GO='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16l8-8M9 8h7v7"/></svg>';
+const libKind = m => m.kind==='file' ? 'PDF · '+libSize(m.size) : libVideo(m.url) ? '영상' : '링크';
+const libDlAttr = m => `data-libgo data-libdl="${esc(m.id)}" href="${esc(libDown(m))}" download="${esc(m.file_name||m.title+'.pdf')}"`;
+const libRow = (g,x) => { const m=x.m, u=libUrl(m.url); return `<div class="lib-row"><button type="button" data-libsel="${esc(m.id)}">${libCover(g,x)}<span><b>${esc(x.name)}</b><small>${libKind(m)}</small></span></button>${!u?'':m.kind==='file'?`<a class="lib-dn" ${libDlAttr(m)} aria-label="${esc(x.name)} 다운로드">${LIB_DN}</a>`:`<a class="lib-dn" data-libgo target="_blank" rel="noopener noreferrer" href="${esc(u)}" aria-label="${esc(x.name)} 열기">${LIB_GO}</a>`}</div>`; };
 function vLib(){
   if(LIB.owner!==S.me.id||LIB.status==='idle'||LIB.status==='loading') return '<p class="lede" style="padding:14px 0">자료를 불러오는 중…</p>';
   if(LIB.status!=='ready') return '<div class="ask-box"><p class="lede">자료를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p><button class="btn alt" data-lib="reload">다시 불러오기</button></div>';
-  return `<div class="ask-meta"><span class="label">${S.me.grade} 자료 ${LIB.items.length}개</span><button class="linkbtn" data-lib="reload">새로고침</button></div>
-  ${LIB.note?`<p class="schedule-success" role="status">${esc(LIB.note)}</p>`:''}
-  ${LIB.items.length?libWeeks(LIB.items).map(g=>g.key?`<details class="lib-wk" data-libwk="${esc(g.key)}" ${libWkOpen(g)?'open':''}><summary>${esc(g.key)} <small>${g.list.length}개</small></summary>${libCards(g.list)}</details>`:libCards(g.list)).join('')
-  :'<p class="lede" style="padding:14px 0">아직 올라온 자료가 없어요.</p>'}`;
+  const foot=`<div class="ask-meta"><span class="label">${S.me.grade} 자료 ${LIB.items.length}개</span><button class="linkbtn" data-lib="reload">새로고침</button></div>`, note=LIB.note?`<p class="schedule-success" role="status">${esc(LIB.note)}</p>`:'';
+  if(!LIB.items.length) return `${note}<p class="lede" style="padding:14px 0">아직 올라온 자료가 없어요.</p>${foot}`;
+  // 고른 자료(처음에는 가장 최근 주차의 첫 자료)
+  const gs=libWeeks(LIB.items), cur=gs.find(g=>g.list.some(x=>x.m.id===S.libsel))||gs[0], x=cur.list.find(x=>x.m.id===S.libsel)||cur.list[0], m=x.m, u=libUrl(m.url), file=m.kind==='file', rest=cur.list.filter(y=>y!==x);
+  return `${note}<article class="lib-top">${libCover(cur,x)}<div class="lib-main"><small>${[cur.key&&esc(cur.key), libKind(m), fmtDate(m.created)].filter(Boolean).join(' · ')}</small><h2>${esc(x.name)}</h2>
+    ${!u?'<p>지금은 열 수 없는 파일이에요. 선생님께 말해 주세요.</p>':`<div class="lib-act"><a class="btn" data-libgo target="_blank" rel="noopener noreferrer" href="${esc(u)}">${file?'열기':libVideo(m.url)?'영상 보기':'링크 열기'}</a>${file?`<a class="btn alt" ${libDlAttr(m)}>다운로드</a>`:''}</div>`}
+    ${m.memo?`<p>${esc(m.memo)}</p>`:''}</div></article>
+  ${rest.length?`<section class="lib-list"><span class="label">${cur.key?'같은 주차 자료':'다른 자료'}</span>${rest.map(y=>libRow(cur,y)).join('')}</section>`:''}
+  ${gs.filter(g=>g!==cur).map(g=>{ const k=g.key||'그 밖의 자료'; return `<details class="lib-wk" data-libwk="${esc(k)}" ${S.libwk?.[k]?'open':''}><summary>${esc(k)} <small>${g.list.length}개</small></summary><div class="lib-list">${g.list.map(y=>libRow(g,y)).join('')}</div></details>`; }).join('')}
+  ${foot}`;
 }
 /* --- 선생님 --- */
 async function libAdminLoad(keep={}){
@@ -6413,9 +6441,10 @@ function bindLib(){
   const q=sel=>app.querySelectorAll(sel);
   q('[data-act=adminRefresh]').forEach(b=>b.addEventListener('click',()=>{ S.la=null; }));
   q('[data-act=adminOut]').forEach(b=>b.addEventListener('click',()=>{ S.la=null; }));
-  q('[data-act=logout]').forEach(b=>b.addEventListener('click',()=>{ if(DL) dlClose(); LIB={owner:'',status:'idle',items:[],at:0,ttl:3600,note:''}; }));
+  q('[data-act=logout]').forEach(b=>b.addEventListener('click',()=>{ if(DL) dlClose(); S.libsel=null; S.libwk=null; LIB={owner:'',status:'idle',items:[],at:0,ttl:3600,note:''}; }));
   if(S.screen==='home'&&S.tab==='lib'&&S.me){
     if(LIB.owner!==S.me.id||LIB.status==='idle'||libStale()) queueMicrotask(()=>{ if(S.me&&(LIB.owner!==S.me.id||LIB.status==='idle'||libStale())) libLoad(); });
+    q('[data-libsel]').forEach(x=>x.onclick=()=>{ S.libsel=x.dataset.libsel; render(); window.scrollTo(0,0); });
     q('[data-libwk]').forEach(d=>d.ontoggle=()=>{ (S.libwk ||= {})[d.dataset.libwk]=d.open; });
     q('[data-lib=reload]').forEach(b=>b.onclick=()=>libLoad());
     // 임시 링크가 만료됐으면 새로 받은 뒤 다시 누르게 한다
