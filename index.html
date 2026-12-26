@@ -1908,6 +1908,10 @@ const API = {
     if(DEMO){ const db=demoDB(), s=db.students[id]; s.nick=nick; saveLoc(); return; }
     const {error} = await sb.from('students').update({nick}).eq('id', id); if(error) throw new Error(error.code==='23505'?'dup':(error.message||'db'));
   },
+  async regradeStudent(id, grade){
+    if(DEMO){ const db=demoDB(), s=db.students[id]; if(Object.values(db.students).some(x=>x.id!==id&&x.grade===grade&&x.nick===s.nick)) throw new Error('dup'); s.grade=grade; saveLoc(); return; }
+    const {data, error} = await sb.from('students').update({grade}).eq('id', id).select('id'); if(error) throw new Error(error.code==='23505'?'dup':(error.message||'db')); if(!data?.length) throw new Error('db');
+  },
   async removeStudent(id){
     if(DEMO){ demoMerge(id, null); return; }
     const {error} = await sb.from('students').delete().eq('id', id); if(error) throw error;
@@ -2084,7 +2088,7 @@ const themeSheet = () => S.themeOpen ? `<div class="sheet-back" data-act="themeC
 function vSettings(){
   return `<section class="set-sec"><span class="label">내 정보</span>
     <div class="set-row"><span><b>${esc(S.me.nick)}</b> · ${S.me.grade}</span><button class="btn sm alt" data-act="logout">로그아웃</button></div>
-    <p class="note">이름이나 학년을 바꾸려면 로그아웃한 뒤 다시 입장하세요. 기록은 이름·전화번호·학년으로 찾아와요.</p></section>
+    <p class="note">학년이 바뀌었거나 이름이 틀렸으면 선생님께 말해 주세요. 새로 가입하면 기록이 이어지지 않아요.</p></section>
   <section class="set-sec"><span class="label">개인정보</span>
     <p class="note">${S.me.consentAt?`${new Date(S.me.consentAt).toLocaleDateString('ko-KR')}에 개인정보 수집·이용에 동의했어요. `:''}동의를 철회하거나 내 기록을 지우고 싶으면 선생님께 말해 주세요. 바로 지워 드려요.</p>
     <div class="linkrow"><button data-act="privacy">개인정보 처리방침 보기</button></div></section>
@@ -2456,10 +2460,19 @@ function drillStudentSection(s){
 }
 
 /* ===== 동작 ===== */
+// 선생님이 학년을 바꾸면 기기에 저장된 옛 학년으로는 못 찾는다. 같은 이름·전화번호가 다른 학년 한 곳에만 있으면 그 학년으로 다시 들어간다.
+async function enterMoved(code, nick, grade, phone){
+  const r = await API.enter(code, nick, grade, phone), to = [...new Set(r.otherGrades||[])].filter(g=>g!==grade);
+  if(r.status!=='new' || to.length!==1) return r;
+  return {...await API.enter(code, nick, to[0], phone), moved:to[0]};
+}
 async function enter(code, nick, grade, phone){
+  const ses = loc().session, saved = ses && ses.code===code && ses.nick===nick && ses.grade===grade && ses.phone===phone;
   S.busy = true; S.err=''; render();
   try{
-    const r = await API.enter(code, nick, grade, phone);
+    // 직접 입력한 학년은 그대로 두고(다른 학년이면 확인 화면), 저장된 정보로 자동 입장할 때만 바뀐 학년을 따라간다
+    const r = saved ? await enterMoved(code, nick, grade, phone) : await API.enter(code, nick, grade, phone);
+    if(r.moved) S.grade = grade = r.moved;
     if(r.status!=='ok'){
       S.busy=false; S.join={code, nick, grade, phone, other:(r.otherGrades||[]).filter(g=>g!==grade)};
       S.join.academy = r.academy||''; S.join.under14 = r.under14;
@@ -2927,7 +2940,7 @@ async function flRenew(){
   if(DEMO || !S.me || !S.code) return false;
   try{
     if(S.offline){ await reconnect(); return !!S.scheduleToken && !S.offline; }
-    const r=await API.enter(S.code, S.me.nick, S.me.grade, S.phone); if(r.status!=='ok' || r.student.id!==S.me.id) return false;
+    const r=await enterMoved(S.code, S.me.nick, S.me.grade, S.phone); if(r.status!=='ok' || r.student.id!==S.me.id) return false;
     S.scheduleToken=r.sessionToken||null; return !!S.scheduleToken;
   }catch(e){ return false; }
 }
@@ -3952,9 +3965,10 @@ function enterOffline(snap){
 async function reconnect(){
   if(!S.offline || !S.me || DEMO) return;
   try{
-    const r=await API.enter(S.code, S.me.nick, S.me.grade, S.phone), mine=S.me; if(r.status!=='ok') return;
+    const r=await enterMoved(S.code, S.me.nick, S.me.grade, S.phone), mine=S.me; if(r.status!=='ok' || (r.moved && r.student.id!==mine.id)) return;
     // 오프라인에서 푼 기록이 서버보다 최신이므로 기기 기록을 유지하고 서버에 다시 저장한다
-    CARDS=r.cards; S.scheduleToken=r.sessionToken||null; S.offline=false; mine.id=r.student.id; persist(); snapSave();
+    // 학년이 바뀌었으면 풀던 문제가 사라지지 않게 지금은 그대로 두고, 다음에 앱을 열 때 새 학년으로 바뀐다
+    if(!r.moved) CARDS=r.cards; S.scheduleToken=r.sessionToken||null; S.offline=false; mine.id=r.student.id; persist(); snapSave();
     FC.owner=''; HW.owner=''; scheduleOwner='';
     if(S.screen==='home') render(); else flFlush();
   }catch(e){}
@@ -4194,6 +4208,9 @@ function manageSection(s){
       <select id="mergeInto"><option value="">합칠 학생 고르기</option>${others.map(x=>`<option value="${esc(x.id)}" ${m.into===x.id?'selected':''}>${esc(x.nick)} · ${x.grade}${x.nick===s.nick?' (같은 이름)':''}</option>`).join('')}</select></label>
     ${target?`<p class="note">${esc(s.nick)} · ${s.grade}의 풀이·카드·숙제·질문 기록을 <b>${esc(target.nick)} · ${target.grade}</b>로 옮기고, ${esc(s.nick)} · ${s.grade}는 지워요. 되돌릴 수 없어요.</p>
       <div class="schedule-btns"><button class="btn sm" data-act="mergeGo">기록 합치기</button><button class="linkbtn" data-act="mergeCancel">취소</button></div>`:''}
+    <form id="regradeForm" class="field-col">학년 고치기 · 학년이 올라갔거나 잘못 골랐을 때
+      <span class="schedule-btns"><select id="stuGrade" aria-label="새 학년">${GRADES.map(g=>`<option ${g===(m.grade??s.grade)?'selected':''}>${g}</option>`).join('')}</select><button class="btn sm" type="submit">저장</button></span>
+      <span class="note" role="status">${m.ok?esc(m.ok):'기록은 그대로 남고, 학생이 앱을 다시 열면 새 학년의 문제와 카드가 나와요.'}</span></form>
     <form id="renameForm" class="field-col">이름 고치기 · 별명으로 가입한 학생을 실명으로 바꿀 때
       <span class="schedule-btns"><input id="stuName" maxlength="12" value="${esc(m.name??s.nick)}" aria-label="새 이름"><button class="btn sm" type="submit">저장</button></span></form>
     <div class="schedule-btns">${m.del?`<span class="selnote">${esc(s.nick)}의 모든 기록을 지울까요? 되돌릴 수 없어요.</span><button class="linkbtn danger" data-act="delStuGo">지우기</button><button class="linkbtn" data-act="delStuCancel">취소</button>`:`<button class="linkbtn danger" data-act="delStu">이 학생 지우기</button>`}</div>
@@ -4275,6 +4292,8 @@ function bindAccounts(){
   act('mergeCancel', ()=>{ S.manage={}; render(); });
   act('delStu', ()=>{ S.manage={del:true}; render(); });
   const rf=document.getElementById('renameForm'); if(rf) rf.onsubmit=async e=>{ e.preventDefault(); const v=document.getElementById('stuName').value.trim(); if(v.length<2){ S.manage={name:v, msg:'이름을 두 글자 이상 써 주세요.'}; return render(); } try{ await API.renameStudent(S.view, v); S.manage={}; await reload(); }catch(err){ S.manage={name:v, msg: err.message==='dup' ? '같은 학년에 같은 이름이 이미 있어요. 숫자를 붙여 구분해 주세요.' : '이름을 바꾸지 못했어요. 인터넷 연결을 확인해 주세요.'}; render(); } };
+  const gf=document.getElementById('regradeForm'); if(gf) gf.onsubmit=async e=>{ e.preventDefault(); const g=document.getElementById('stuGrade').value, s=S.admin.students.find(x=>x.id===S.view); if(!s||g===s.grade) return; gf.querySelector('button').disabled=true;
+    try{ await API.regradeStudent(S.view, g); S.manage={ok:`${s.grade}에서 ${g}로 바꿨어요.`}; await reload(); }catch(err){ S.manage={grade:g, msg: err.message==='dup' ? `${g}에 같은 이름이 이미 있어요. 같은 학생이면 위에서 기록을 합치고, 다른 학생이면 이름에 숫자를 붙여 구분한 뒤 바꿔 주세요.` : '학년을 바꾸지 못했어요. 인터넷 연결을 확인해 주세요.'}; render(); } };
   act('delStuCancel', ()=>{ S.manage={}; render(); });
   act('mergeGo', async()=>{ const from=S.view, into=S.manage.into; try{ await API.merge(from, into); S.manage={}; S.view=into; await reload(); }catch(e){ S.manage={into, msg:'합치지 못했어요. 숙제·카드 설정 SQL과 가입 설정 SQL을 실행했는지 확인해 주세요.'}; render(); } });
   act('delStuGo', async()=>{ try{ await API.removeStudent(S.view); S.manage={}; S.screen='admin'; await reload(); }catch(e){ S.manage={msg:'지우지 못했어요. 인터넷 연결을 확인해 주세요.'}; render(); } });
