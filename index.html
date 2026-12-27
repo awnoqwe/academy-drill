@@ -1654,6 +1654,23 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .verdict .xa{font-weight:700}
 .verdict .xs{font-size:13px;color:var(--muted)}
 #app[data-screen="drill"] .trigger{font-size:20px;font-weight:700;line-height:1.5}
+/* 필기 */
+.inkzone{position:relative;display:flex;flex-direction:column;gap:16px}
+.ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+.inkzone.on .ink{display:block}
+.inkzone.on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y pinch-zoom}
+.inkzone.on.finger{touch-action:none}
+.inkzone.on img{-webkit-user-drag:none;pointer-events:none}
+.inkpad{display:none;box-sizing:border-box;border:1px dashed var(--rule);border-radius:12px;padding:10px 14px;font-size:12.5px;color:var(--faint)}
+.inkzone.on .inkpad{display:block}
+.inkbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.inkbar.on{position:sticky;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:5;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:5px;justify-content:space-between}
+.inktools{display:none;flex-wrap:wrap;gap:4px}.inkbar.on .inktools{display:flex}
+.inkbar button{border:0;background:none;color:var(--muted);font:600 13.5px/1 var(--f-body);padding:0 11px;min-height:36px;border-radius:8px;cursor:pointer}
+.inkbar:not(.on){margin-block:-8px}.inkbar:not(.on) button{border:1px solid var(--rule);min-height:32px}
+@media (max-width:560px){.inkbar.on{justify-content:flex-start;gap:3px}.inkbar.on .inktools{display:contents}.inkbar.on button{font-size:13px;padding:0 9px;min-height:32px}}
+.inkbar button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.inkbar button:disabled{opacity:.35;cursor:default}
 #app[data-screen="drill"] .opt{font-size:16px;font-weight:500;line-height:1.65}
 #app[data-screen="drill"] .verdict p{font-size:16px;line-height:1.7}
 .td-h .linkbtn{margin-left:auto}
@@ -2171,7 +2188,7 @@ function render(){
   splashDone(S.screen!=='loading');
   app.querySelectorAll('[data-modepick]').forEach(b=>b.onclick=()=>{ loc().theme=b.dataset.modepick; saveLoc(); applyTheme(); render(); });
   app.querySelectorAll('[data-accentpick]').forEach(b=>b.onclick=()=>{ loc().accent=b.dataset.accentpick; saveLoc(); applyTheme(); render(); });
-  bind(); bindSchedule(); bindFlash(); bindTTBoard(); bindTTWeek(); bindCfg(); bindMfa();
+  bind(); bindSchedule(); bindFlash(); bindTTBoard(); bindTTWeek(); bindCfg(); bindMfa(); inkMount();
 }
 // 긴 카드 목록 아래쪽을 보다가 화면을 다시 그리면, 화면 밖 카드는 높이가 어림값으로 돌아가 자리가 밀린다. 그리기 전 높이를 새 칸에 그대로 물려준다.
 function fcHeights(){
@@ -2467,12 +2484,81 @@ function vDrill(){
   <div class="track" aria-hidden="true"><div class="fill" style="width:${(S.idx+(done?1:0))/n*100}%"></div></div>
   <article class="sheet">
     <div class="meta"><span class="unit">${unitName(c.unit)}${retry?' · 다시':''}</span><span>${esc(c.tag)}</span></div>
-    <p class="trigger">${mtx(c.stem)}</p>
+    ${inkBar()}
+    <div class="inkzone"><p class="trigger">${mtx(c.stem)}</p>
     ${c.passage?`<div class="passage ${c.poem?'poem':''}">${psg(c.passage)}</div>`:''}
+    <div class="inkpad"><span>풀이 칸</span></div><canvas class="ink" aria-hidden="true"></canvas></div>
     ${opts}${fb}
   </article>
   <div class="drill-actions">${acts}</div>`;
 }
+
+/* --- 필기: 드릴 문제 위에 펜으로 쓴다 ---
+   펜은 쓰기, 손가락은 화면 넘기기·답 고르기. 펜이 없으면 '손가락'을 켜서 쓴다(그때는 두 손가락으로 넘긴다).
+   저장하지 않는다. 해설을 볼 때까지 남고 다음 문제로 가면 지워진다. 켬/끔만 이 기기에 기억한다. */
+const INK = {set:null, idx:-1, st:[], hist:[], w:0, pad:300, tool:'pen', finger:false, cur:null, pen:false, last:0, ro:null};
+const inkTablet = () => navigator.maxTouchPoints>0 && Math.min(innerWidth,innerHeight)>=600;
+const inkOn = () => loc().ink ?? inkTablet();
+const inkBar = () => { const on=inkOn(), b=(k,t,p,l)=>`<button type="button" data-ink="${k}"${p==null?'':` aria-pressed="${p}"`}${l?` aria-label="${l}"`:''}>${t}</button>`;
+  return `<div class="inkbar${on?' on':''}">${b('on','필기',on)}<span class="inktools">${b('pen','펜',INK.tool==='pen')}${b('erase','지우개',INK.tool==='erase')}${b('undo','되돌리기')}${b('clear','모두 지우기')}${b('more','칸 늘리기')}${b('finger','손가락',INK.finger,'손가락으로 쓰기')}</span></div>`; };
+function inkMount(){
+  if(INK.ro){ INK.ro.disconnect(); INK.ro=null; }
+  INK.cur=null; INK.pen=false;
+  const z=S.screen==='drill'&&app.querySelector('.inkzone'); if(!z) return;
+  if(INK.set!==S.set||INK.idx!==S.idx) Object.assign(INK,{set:S.set, idx:S.idx, st:[], hist:[], w:0, pad:300, tool:'pen'});
+  const cv=z.querySelector('canvas'), pad=z.querySelector('.inkpad'), bar=app.querySelector('.inkbar'), g=cv.getContext('2d'); let dpr=1, k=1, fingers=new Map();
+  const stroke=s=>{ const p=s.p; g.strokeStyle=g.fillStyle='#2f80ed'; g.lineCap=g.lineJoin='round';
+    if(p.length<2){ g.beginPath(); g.arc(p[0][0],p[0][1],1.3,0,7); g.fill(); return; }
+    for(let i=1;i<p.length;i++) seg(p,i);
+    const a=p.at(-2), b=p.at(-1); g.beginPath(); g.moveTo((a[0]+b[0])/2,(a[1]+b[1])/2); g.lineTo(b[0],b[1]); g.stroke(); };
+  // 점 사이를 가운데 점까지 곡선으로 이어 각지지 않게 한다. 굵기는 누르는 힘에 따라 바뀐다
+  const seg=(p,i)=>{ const a=p[i-1], b=p[i], o=p[i-2]||a; g.lineWidth=1+2.4*b[2]; g.beginPath(); g.moveTo((o[0]+a[0])/2,(o[1]+a[1])/2); g.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2); g.stroke(); };
+  const draw=()=>{ g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height); g.setTransform(dpr*k,0,0,dpr*k,0,0); INK.st.forEach(stroke); if(INK.cur?.s) stroke(INK.cur.s); };
+  const size=()=>{ const w=z.clientWidth, h=z.clientHeight; if(!w) return; if(!INK.st.length||!INK.w) INK.w=w; dpr=Math.min(2,window.devicePixelRatio||1); k=w/INK.w; cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); draw(); };
+  const sync=()=>{ const on=inkOn(); bar.classList.toggle('on',on); z.classList.toggle('on',on); z.classList.toggle('finger',on&&INK.finger); pad.style.height=INK.pad+'px';
+    const P={on, pen:INK.tool==='pen', erase:INK.tool==='erase', finger:INK.finger}; bar.querySelectorAll('[data-ink]').forEach(b=>{ if(b.dataset.ink in P) b.setAttribute('aria-pressed',P[b.dataset.ink]); });
+    bar.querySelector('[data-ink=undo]').disabled=!INK.hist.length; bar.querySelector('[data-ink=clear]').disabled=!INK.st.length; };
+  const keep=()=>{ INK.hist.push(INK.st.slice()); if(INK.hist.length>60) INK.hist.shift(); };
+  const setOn=v=>{ loc().ink=v; saveLoc(); sync(); size(); };
+  bar.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{ const a=b.dataset.ink;
+    if(a==='on'){ if(!inkOn()&&!loc().inkPen) INK.finger=true; setOn(!inkOn()); return; }
+    if(a==='pen'||a==='erase') INK.tool=a;
+    else if(a==='undo'){ if(INK.hist.length) INK.st=INK.hist.pop(); }
+    else if(a==='clear'){ if(INK.st.length){ keep(); INK.st=[]; } }
+    else if(a==='more') INK.pad+=300;
+    else if(a==='finger') INK.finger=!INK.finger;
+    sync(); size(); });
+  const at=e=>{ const r=z.getBoundingClientRect(); return [(e.clientX-r.left)/k, (e.clientY-r.top)/k, e.pointerType==='pen'&&e.pressure?e.pressure:.45]; };
+  // 지우개는 닿은 획을 통째로 지운다
+  const rub=(a,b)=>{ const R=9/k, d=(x,y)=>{ const vx=b[0]-a[0], vy=b[1]-a[1], L=vx*vx+vy*vy, t=L?Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/L)):0; return Math.hypot(x-a[0]-t*vx, y-a[1]-t*vy); };
+    const left=INK.st.filter(s=>!s.p.some((q,i)=>{ const o=s.p[i-1]; return d(q[0],q[1])<R||(o&&d((o[0]+q[0])/2,(o[1]+q[1])/2)<R); }));
+    if(left.length<INK.st.length){ if(!INK.cur.cut){ keep(); INK.cur.cut=true; } INK.st=left; draw(); } };
+  const penish=e=>e.pointerType==='pen', busy=()=>INK.pen||Date.now()-INK.last<350;
+  const end=(e,drop)=>{ const c=INK.cur; if(!c||c.id!==e.pointerId) return; INK.cur=null; if(penish(e)){ INK.pen=false; INK.last=Date.now(); }
+    if(c.s&&!drop){ keep(); INK.st=[...INK.st,c.s]; } draw(); sync(); };
+  z.onpointerdown=e=>{
+    if(e.pointerType==='touch') fingers.set(e.pointerId,[e.clientX,e.clientY]);
+    if(penish(e)){ if(loc().ink===false) return; if(!loc().inkPen){ loc().inkPen=true; INK.finger=false; saveLoc(); } if(!inkOn()) setOn(true); else sync(); }
+    else { if(!inkOn()||!INK.finger||busy()||e.button) return; if(fingers.size>1){ if(INK.cur) end({pointerId:INK.cur.id},true); return; } }
+    if(INK.cur) INK.cur=null;
+    e.preventDefault(); const p=at(e), er=INK.tool==='erase'||!!(e.buttons&32); INK.pen=penish(e);
+    INK.cur={id:e.pointerId, er, l:p, s:er?null:{p:[p]}}; try{ z.setPointerCapture(e.pointerId); }catch(_){}
+    if(er) rub(p,p); else { g.setTransform(dpr*k,0,0,dpr*k,0,0); stroke(INK.cur.s); } };
+  z.onpointermove=e=>{
+    const f=fingers.get(e.pointerId); if(f){ if(fingers.size>1&&INK.finger&&inkOn()&&!INK.pen) window.scrollBy(0,(f[1]-e.clientY)/fingers.size); fingers.set(e.pointerId,[e.clientX,e.clientY]); }
+    const c=INK.cur; if(!c||c.id!==e.pointerId) return;
+    const L=e.getCoalescedEvents?.()||[]; (L.length?L:[e]).forEach(v=>{ const p=at(v), l=c.l; if(Math.hypot(p[0]-l[0],p[1]-l[1])<.7) return; if(c.er) rub(l,p); else { c.s.p.push(p); g.setTransform(dpr*k,0,0,dpr*k,0,0); seg(c.s.p,c.s.p.length-1); } c.l=p; }); };
+  z.onpointerup=e=>{ fingers.delete(e.pointerId); end(e); };
+  z.onpointercancel=e=>{ fingers.delete(e.pointerId); end(e, !penish(e)); };
+  // 펜으로 쓸 때와 그 직후의 손바닥은 화면을 넘기지 못하게 막는다. 손가락만 닿으면 그대로 넘어간다
+  const hold=e=>{ const t=e.changedTouches?.[0]; if(loc().ink!==false&&(INK.pen||busy()||t?.touchType==='stylus')&&e.cancelable) e.preventDefault(); };
+  z.addEventListener('touchstart',hold,{passive:false}); z.addEventListener('touchmove',hold,{passive:false});
+  // 펜이 화면 가까이 오면(닿기 전) 미리 넘기기를 끈다
+  z.onpointerover=e=>{ if(penish(e)&&loc().ink!==false) z.style.touchAction='none'; }; z.onpointerleave=e=>{ if(penish(e)) z.style.touchAction=''; };
+  sync(); size(); INK.ro=new ResizeObserver(()=>{ if(z.isConnected&&(Math.round(z.clientWidth*dpr)!==cv.width||Math.round(z.clientHeight*dpr)!==cv.height)) size(); }); INK.ro.observe(z);
+}
+// 쓰는 중에 손바닥이 선택지·버튼을 누르는 것을 막는다
+document.addEventListener('click',e=>{ if(S.screen==='drill'&&e.pointerType==='touch'&&(INK.pen||Date.now()-INK.last<350)){ e.preventDefault(); e.stopPropagation(); } },true);
 
 /* --- 세트 결과 --- */
 function vResult(){
