@@ -1628,12 +1628,12 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 /* ===== PC: 맨 위 여백. 스크롤하면 위 막대는 그대로 위에 붙는다 ===== */
 @media (min-width:900px){.wrap:not(:has(> .login)){padding-top:32px}}
 /* ===== 선생님: 학생 화면 미리보기 막대 ===== */
-.pv-bar{position:sticky;top:0;z-index:31;margin:0 calc(-1 * max(18px,env(safe-area-inset-left,0px)));padding:calc(8px + env(safe-area-inset-top,0px)) 18px 8px;background:var(--sheet);border-bottom:2px solid var(--cta);display:flex;flex-direction:column;gap:4px;animation:none!important}
-.pv-in{display:flex;align-items:center;gap:8px}
+.pv-bar{position:sticky;top:0;z-index:31;margin:0 calc(-1 * max(18px,env(safe-area-inset-left,0px)));padding:calc(8px + env(safe-area-inset-top,0px)) 18px 8px;background:var(--sheet);border-bottom:2px solid var(--cta);display:flex;align-items:center;justify-content:space-between;gap:12px;animation:none!important}
+.pv-in{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
 .pv-in b{font-size:14px;white-space:nowrap}
 .pv-in select{min-width:0;min-height:38px;padding:4px 8px;border:1px solid var(--glass-line);border-radius:10px;background:var(--paper);color:var(--ink);font:600 14px var(--f-body)}
-.pv-in .btn{margin-left:auto;white-space:nowrap}
-.pv-bar small{font-size:12px;color:var(--muted)}
+.pv-bar .btn{flex:none;white-space:nowrap}
+.pv-bar small{flex-basis:100%;font-size:12px;color:var(--muted)}
 #app.pv .brand{position:static;padding-top:12px}
 .pv-open{display:none;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid var(--glass-line);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
 .side{display:flex;flex-direction:column;gap:12px}
@@ -6611,8 +6611,8 @@ function pvBar(){
   return `<div class="pv-bar" role="region" aria-label="학생 화면 미리보기"><div class="pv-in"><b>미리보기</b>
     <select id="pvGrade" aria-label="볼 학년">${GRADES.map(g=>`<option ${g===PV.grade?'selected':''}>${g}</option>`).join('')}</select>
     ${cs.length>1?`<select id="pvClass" aria-label="시간표를 볼 반">${cs.map(c=>`<option value="${esc(c)}" ${c===PV.cls?'selected':''}>${esc(PV.names[c]||'반')}</option>`).join('')}</select>`:''}
-    <button class="btn sm" data-pv="close">끝내기</button></div>
-    <small role="status">${esc(PV.msg||'여기서 풀거나 누른 것은 저장되지 않아요.')}</small></div>`;
+    <small role="status">${esc(PV.msg||'여기서 풀거나 누른 것은 저장되지 않아요.')}</small></div>
+    <button class="btn sm" data-pv="close">끝내기</button></div>`;
 }
 document.addEventListener('click', e=>{
   const t=e.target.closest?.('[data-pv]'); if(t){ t.dataset.pv==='close' ? pvClose() : S.admin&&pvStart(); return; }
