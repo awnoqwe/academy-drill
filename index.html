@@ -1641,6 +1641,9 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 #plan{position:fixed;inset:0;z-index:900;background:var(--paper)}
 #plan iframe{display:block;width:100%;height:100%;border:0}
 #plan p{margin:0;padding:24px;color:var(--ink)}
+.td-h .linkbtn{margin-left:auto}
+.td-wk{margin:0 0 2px;font-size:14px;font-weight:700}
+.td-wk:not(:first-of-type){margin-top:14px}
 .td-lessons .kind{font-size:12px;font-weight:700;color:var(--omr);margin-right:6px}
 .td-lessons .sub{display:block;margin-top:3px;font-size:13px;font-weight:500;color:var(--muted);overflow-wrap:anywhere}
 .td-lessons.by-day li{grid-template-columns:86px minmax(0,1fr)}
@@ -2302,6 +2305,7 @@ function vTodayTab(){
     ${ex?`<section class="td-sec"><h3 class="td-h">시험</h3><button class="td-exam" data-tab="schedule"><span>${esc(ex.e.title)}<small>${esc(ex.e.date)}</small></span><b>${ex.d?'D-'+ex.d:'당일'}</b></button></section>`:''}
     ${(()=>{ const un=scheduleUnread().slice().sort((a,b)=>b.created-a.created); return un.length?`<section class="td-sec"><h3 class="td-h">새 소식 ${un.length}개</h3><div class="td-list">${un.slice(0,2).map(e=>`<div class="td-item"><button class="td-main" data-news-go="notice"><span class="td-kind">${e.type==='exam'?'시험':'학원'}</span><span class="td-t">${esc(e.title)}</span><span class="td-due">${TD_CHEV}</span></button></div>`).join('')}</div></section>`:''; })()}
     <section class="td-sec"><div class="td-list"><div class="td-item"><button class="td-main" data-tab="kor"><span class="td-kind">드릴</span><span class="td-t">단원 골라 풀기</span><span class="td-due">푼 문제 ${seen}/${mine.length} ${TD_CHEV}</span></button></div></div></section>
+    ${libToday()}
   </div>`;
 }
 /* --- 학생 탭 4개: 오늘 · 공부(드릴|카드) · 일정 · Q&A / 알림·설정은 오른쪽 위 --- */
@@ -6425,7 +6429,7 @@ async function dlStart(m){
 /* --- 학생 --- */
 async function libLoad(note=''){
   const owner=S.me.id; LIB={owner, status:'loading', items:[], at:0, ttl:3600, note:''};
-  const draw=()=>{ if(S.screen==='home'&&S.tab==='lib') render(); };
+  const draw=()=>{ if(S.screen==='home'&&(S.tab==='lib'||S.tab==='today')) render(); };
   draw();
   const get=async()=>{ const d=await API.libList(); return {owner, status:'ready', items:d.items, at:Date.now(), ttl:d.ttl, note}; };
   let next;
@@ -6443,6 +6447,16 @@ function libWeeks(items){
   const gs=[...by].map(([key,list])=>({key, week:+/(\d+)주차$/.exec(key)[1], subj:key.replace(/\d+주차$/,''), list:list.sort((a,b)=>at(a.m)-at(b.m))})).sort((a,b)=>b.week-a.week||a.subj.localeCompare(b.subj,'ko'));
   const seen=new Set(); gs.forEach(g=>{ g.open=!seen.has(g.subj); seen.add(g.subj); });
   return etc.length ? [...gs, {key:'', list:etc, open:!gs.length}] : gs;
+}
+// 오늘 화면 맨 아래: 과목마다 가장 최신 주차의 자료. 제목에 주차가 없는 자료는 올린 지 7일까지만 보여 준다.
+function libToday(){
+  if(LIB.owner!==S.me.id) return '';
+  const head='<h3 class="td-h">이번 주차 자료<button class="linkbtn" data-tab="lib">자료실 전체</button></h3>';
+  if(LIB.status==='error') return `<section class="td-sec">${head}<p class="note">자료를 불러오지 못했어요. <button class="linkbtn" data-lib="reload">다시 불러오기</button></p></section>`;
+  if(LIB.status!=='ready') return '';
+  const gs=libWeeks(LIB.items).map(g=>g.key?g:{...g, open:true, list:g.list.filter(x=>Date.now()-new Date(x.m.created)<7*DAY)}).filter(g=>g.open&&g.list.length);
+  if(!gs.length) return '';
+  return `<section class="td-sec">${head}${LIB.note?`<p class="schedule-success" role="status">${esc(LIB.note)}</p>`:''}<div>${gs.map(g=>`<p class="td-wk">${esc(g.key||'새로 올라온 자료')}</p><div class="lib-list">${g.list.map(x=>libRow(g,x)).join('')}</div>`).join('')}</div></section>`;
 }
 /* 표지: 주차마다 색을 돌려 쓰고, 물리는 그 주 내용을 그린 그림을 쓴다. 새 주차 그림은 LIB_ART에 더한다. 그림이 없으면 주차 숫자를 크게 보여 준다. */
 const LIB_COL=[['#1746c9','#dbe6ff','#0f2f8a','#cfdcff'],['#b3391c','#ffe3d6','#7d2410','#ffd6c4'],['#0f7352','#d3f3e6','#0a4f39','#c4ecdc'],['#6a3bb5','#eadfff','#48267f','#dccbff'],['#97600a','#ffecc9','#684206','#ffe2b0']];
@@ -6513,7 +6527,7 @@ function bindLib(){
   q('[data-act=adminRefresh]').forEach(b=>b.addEventListener('click',()=>{ S.la=null; }));
   q('[data-act=adminOut]').forEach(b=>b.addEventListener('click',()=>{ S.la=null; }));
   q('[data-act=logout]').forEach(b=>b.addEventListener('click',()=>{ if(DL) dlClose(); S.libwk=null; LIB={owner:'',status:'idle',items:[],at:0,ttl:3600,note:''}; }));
-  if(S.screen==='home'&&S.tab==='lib'&&S.me){
+  if(S.screen==='home'&&(S.tab==='lib'||S.tab==='today')&&S.me){
     if(LIB.owner!==S.me.id||LIB.status==='idle'||libStale()) queueMicrotask(()=>{ if(S.me&&(LIB.owner!==S.me.id||LIB.status==='idle'||libStale())) libLoad(); });
     q('[data-libwk]>summary').forEach(x=>x.onclick=()=>{ const d=x.parentElement; (S.libwk ||= {})[d.dataset.libwk]=!d.open; });   // 직접 여닫은 주차만 기억한다
     q('[data-lib=reload]').forEach(b=>b.onclick=()=>libLoad());
