@@ -85,3 +85,8 @@ supabase functions deploy drill-push --project-ref clorhqiyjtutvzacumyk
 - 동의 시각·판·보호자 동의서 확인 기록은 `student_consents`에 남고, 학생을 지우면 함께 지워집니다.
 - 적용: `consent.sql`(이번 변경만) 또는 `apera_v2.sql`(전체) 중 하나를 SQL Editor에서 실행한 **뒤에** 새 앱을 배포하세요. 순서가 바뀌면 가입 신청이 실패합니다.
 - 동의서 문구를 바꾸면 `apera_consent_ver()`의 숫자와 앱의 `CONSENT_VER`를 함께 올리세요. 모든 학생이 다시 동의합니다.
+
+## 2026-12-27 변경: 내 일정
+
+- 선생님·원장 메뉴의 '내 일정'은 `planner.html`을 전체 화면으로 띄웁니다. 일정은 `my_blocks` 표에 저장되고, 만든 본인만 읽고 씁니다(원장·다른 선생님·운영자도 앱에서 볼 수 없음).
+- `2026-12-27_my_blocks.sql`을 먼저 실행한 뒤 앱을 배포하세요.

@@ -1638,6 +1638,9 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .pv-open{display:none;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid var(--glass-line);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
 .side{display:flex;flex-direction:column;gap:12px}
 .side.pc,.side-links{display:none}
+#plan{position:fixed;inset:0;z-index:900;background:#17161d}
+#plan iframe{display:block;width:100%;height:100%;border:0}
+#plan p{margin:0;padding:24px;color:#eceaf2}
 /* ===== PC: 선생님·원장 메뉴를 왼쪽에 ===== */
 @media (min-width:900px){
   .wrap.pv{padding-top:0}
@@ -2464,12 +2467,13 @@ function vAdminLogin(){
 /* --- 관리자: 메뉴. PC에서는 왼쪽에 세로로 붙고, 학생 상세(pcOnly)에서는 PC에서만 보인다 --- */
 function adminNav(pcOnly){
   const A=S.admin, waiting=A.students.filter(s=>s.approved===false);
-  return `<div class="side${pcOnly?' pc':''}"><div class="tabs" role="tablist" style="--n:7"><button role="tab" data-atab="stu" aria-selected="${S.adminTab==='stu'}">학생${waiting.length?`<span class="badge">${waiting.length}</span>`:''}</button><button role="tab" data-atab="qna" aria-selected="${S.adminTab==='qna'}">Q&A${A.qna.filter(q=>!q.answer).length?`<span class="badge">${A.qna.filter(q=>!q.answer).length}</span>`:''}</button><button role="tab" data-atab="schedule" aria-selected="${S.adminTab==='schedule'}">일정</button><button role="tab" data-atab="drill" aria-selected="${S.adminTab==='drill'}">드릴</button><button role="tab" data-atab="flash" aria-selected="${S.adminTab==='flash'}">카드</button><button role="tab" data-atab="hw" aria-selected="${S.adminTab==='hw'}">숙제</button><button role="tab" data-atab="lib" aria-selected="${S.adminTab==='lib'}">자료</button></div>${pvButton()}${sideLinks()}</div>`;
+  return `<div class="side${pcOnly?' pc':''}"><div class="tabs" role="tablist" style="--n:7"><button role="tab" data-atab="stu" aria-selected="${S.adminTab==='stu'}">학생${waiting.length?`<span class="badge">${waiting.length}</span>`:''}</button><button role="tab" data-atab="qna" aria-selected="${S.adminTab==='qna'}">Q&A${A.qna.filter(q=>!q.answer).length?`<span class="badge">${A.qna.filter(q=>!q.answer).length}</span>`:''}</button><button role="tab" data-atab="schedule" aria-selected="${S.adminTab==='schedule'}">일정</button><button role="tab" data-atab="drill" aria-selected="${S.adminTab==='drill'}">드릴</button><button role="tab" data-atab="flash" aria-selected="${S.adminTab==='flash'}">카드</button><button role="tab" data-atab="hw" aria-selected="${S.adminTab==='hw'}">숙제</button><button role="tab" data-atab="lib" aria-selected="${S.adminTab==='lib'}">자료</button></div>${planButton()}${pvButton()}${sideLinks()}</div>`;
 }
 const omodeBtn = () => `<button data-omode="${S.ownerMode?0:1}">${S.ownerMode?(isOwner()?'선생님 화면으로':'수업 관리로'):(isOwner()?'원장 화면으로':'내 시간표')}</button>`;
 const adminLinks = () => `${omodeBtn()}<button data-act="adminRefresh">새로고침</button>${(S.academies||[]).length>1||S.isAdmin?`<button data-act="switchAcademy">학원 바꾸기 · ${esc(S.academy?.name||'')}</button>`:''}<button data-act="adminOut">로그아웃</button>${themeLink()}`;
 // PC에서는 아래쪽 버튼 줄 대신 왼쪽 메뉴 밑에 둔다
 const sideLinks = () => `<div class="side-links">${adminLinks()}</div>`;
+const planButton = () => '<button class="pv-open" data-plan="open">내 일정</button>';
 const pvButton = () => DEMO ? '' : '<button class="pv-open" data-pv="open">학생 화면 미리보기</button>';
 /* --- 관리자: 학생 목록 --- */
 function vAdmin(){
@@ -2504,7 +2508,7 @@ function vAdmin(){
   <section style="display:flex;flex-direction:column;gap:8px"><span class="label">전체 학생이 자주 막히는 문제</span>
     <div class="rows">${agg.map((x,i)=>`<div class="row"><span class="mark x">${i+1}</span><span class="rq">${esc(x.c.tag)} · ${unitName(x.c.unit)}</span><span class="s">${x.pct}% 막힘</span></div>`).join('')||'<p class="lede" style="padding:12px 0">아직 기록이 없어요.</p>'}</div></section>`}
   <p class="note">현재 입장 코드: <span class="mono">${esc(A.entryCode)}</span>${DEMO?" · '예시' 표시가 붙은 학생은 화면 확인용 가짜 기록이에요.":''}</p>
-  <div class="actions"><div class="linkrow">${adminLinks()}</div></div>`;
+  <div class="actions"><div class="linkrow"><button data-plan="open">내 일정</button>${adminLinks()}</div></div>`;
 }
 
 /* --- 관리자: 학생 상세 --- */
@@ -5409,7 +5413,7 @@ function vOwner(){
   if(O.status!=='ready') return `<div class="ask-box"><p class="lede">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p><button class="btn alt" data-ow="reload">다시 불러오기</button></div>`;
   const tab=S.otab||'stu';
   const msg=`${O.msg?`<p class="schedule-success" role="status">${esc(O.msg)}</p>`:''}${O.err?`<p class="err" role="alert">${esc(O.err)}</p>`:''}`;
-  return `<div class="side"><div class="tabs" role="tablist" style="--n:${OTABS.length}">${OTABS.map(([id,n])=>`<button role="tab" data-otab="${id}" aria-selected="${tab===id}">${n}</button>`).join('')}</div>${sideLinks()}</div>
+  return `<div class="side"><div class="tabs" role="tablist" style="--n:${OTABS.length}">${OTABS.map(([id,n])=>`<button role="tab" data-otab="${id}" aria-selected="${tab===id}">${n}</button>`).join('')}</div>${planButton()}${sideLinks()}</div>
   ${msg}${tab==='groups'?vGroups():tab==='tt'?vOwnerTT():tab==='fee'?vOwnerFee():tab==='notice'?vOwnerNotice():tab==='acct'?vOwnerAcct():vOwnerStu()}`;
 }
 // 학생 정보
@@ -5537,7 +5541,7 @@ vAdmin = () => {
   if(!mode) return base.slice(0,cut)+toggle+base.slice(cut);
   const end=base.indexOf('<p class="note">현재 입장 코드');
   const body=isOwner()?vOwner():vTeacherTT();   // 불러오는 중이거나 탭이 없는 화면에도 왼쪽 메뉴 자리를 둔다
-  return base.slice(0,cut)+toggle+(body.includes('<div class="side">')?'':`<div class="side pc">${sideLinks()}</div>`)+body+base.slice(end);
+  return base.slice(0,cut)+toggle+(body.includes('<div class="side">')?'':`<div class="side pc">${planButton()}${sideLinks()}</div>`)+body+base.slice(end);
 };
 function vTeacherTT(){
   const O=S.ow;
@@ -6635,6 +6639,67 @@ document.addEventListener('change', e=>{
   if(e.target.id==='pvGrade') pvOpen(e.target.value, S.tab);
   else if(e.target.id==='pvClass'){ PV.cls=e.target.value; TT={owner:'',status:'idle'}; render(); }
 });
+/* ===== 내 일정: planner.html을 전체 화면으로 띄운다. 일정은 my_blocks 표에 있고 만든 본인만 읽고 쓴다 ===== */
+{
+const ok=r=>{ if(r.error) throw r.error; return r.data; }, min=s=>{ const [h,m]=String(s||'').split(':').map(Number); return h*60+m; };
+let box=null, src=[], srcAt=0, days=new Map(), named=true;
+// 내 시간표 이름이 붙은 수업만. 같은 수업을 여러 반이 들으면 한 칸으로, 쉬는 시간(10분 이하)만 끼고 이어지면 한 덩어리로 묶는다
+function dayLessons(k){
+  if(days.has(k)) return days.get(k);
+  const date=new Date(k+'T00:00:00'), out=[];
+  for(const a of src){
+    const al=[...a.al].sort((x,y)=>y.length-x.length), at=new Map();
+    for(const l of teacherLessons(a.timetables, date, a.al, a.classes).lessons){
+      const end=al.find(x=>l.text.endsWith(x)), sub=(end?l.text.slice(0,-end.length).trim():'')||l.text, key=l.start+'|'+l.end+'|'+sub, who=l.cls+(l.pre?' '+l.pre:'');
+      const o=at.get(key)||{t:min(l.start), e:min(l.end), s:sub, who:[]}; if(!o.who.includes(who)) o.who.push(who); at.set(key,o);
+    }
+    const run=[];
+    for(const o of [...at.values()].filter(o=>o.e>o.t).sort((x,y)=>x.t-y.t)){
+      const n=o.who.join(' · '), p=run.find(r=>r.n===n&&r.s===o.s&&o.t>=r.e&&o.t-r.e<=10);
+      if(p) p.e=o.e; else run.push({n, s:o.s, t:o.t, e:o.e});
+    }
+    out.push(...run.map(r=>({n:r.n, s:r.s, m:a.name, t:r.t, len:r.e-r.t})));
+  }
+  days.set(k,out); return out;
+}
+async function lessonSource(){
+  if(Date.now()-srcAt<6e5) return;
+  const mine=(await API.myAcademies()).filter(a=>a.member), use=mine.filter(a=>aliasList(a.alias).length);
+  const next=await Promise.all(use.map(async a=>{
+    const [classes,timetables]=DEMO ? [ownerDemo().owner.classes,ownerDemo().owner.timetables]
+      : (await Promise.all([sb.from('classes').select('id,name').eq('academy_id',a.id), sb.from('timetables').select('*').eq('academy_id',a.id)])).map(ok);
+    return {name:a.name, al:aliasList(a.alias), classes, timetables};
+  }));
+  src=next; named=use.length>0||!mine.length; srcAt=Date.now(); days=new Map();
+}
+const demoSet=f=>{ const o=loc().planBlocks||={}; f(o); saveLoc(); };
+window.PLAN={
+  async load(){
+    try{ await lessonSource(); }catch(e){ console.warn('lessons',e); }
+    if(DEMO) return Object.entries(loc().planBlocks||{});
+    const rows=[];
+    for(let i=0;;i+=1000){ const d=ok(await sb.from('my_blocks').select('id,v').order('id').range(i,i+999)); rows.push(...d); if(d.length<1000) return rows.map(r=>[r.id,r.v]); }
+  },
+  async set(id,v){ if(DEMO) return demoSet(o=>o[id]=v); ok(await sb.from('my_blocks').upsert({id,v},{onConflict:'user_id,id'})); },
+  async del(id){ if(DEMO) return demoSet(o=>delete o[id]); ok(await sb.from('my_blocks').delete().eq('id',id)); },
+  async many(list){ if(DEMO) return demoSet(o=>list.forEach(([id,v])=>o[id]=v)); for(let i=0;i<list.length;i+=300) ok(await sb.from('my_blocks').upsert(list.slice(i,i+300).map(([id,v])=>({id,v})),{onConflict:'user_id,id'})); },
+  day:dayLessons, has:()=>src.length>0,
+  hint:()=>named?'':'선생님 화면 맨 위의 이름을 눌러 시간표 이름을 정하면, 아페라 수업도 여기에 나와요.',
+  async open(){
+    if(box) return;
+    const me=box=document.createElement('div'); me.id='plan'; me.innerHTML='<p>불러오는 중…</p>'; document.body.append(me); document.documentElement.style.overflow='hidden';
+    srcAt=0; src=[]; days=new Map(); named=true;
+    try{ // 주소로 바로 열면 오프라인용 저장본(sw.js)이 이 화면으로 바뀌므로, 내용을 받아서 넣는다
+      const r=await fetch('./planner.html',{cache:'no-cache'}); if(!r.ok) throw new Error(r.status);
+      const html=await r.text(); if(box!==me) return;
+      const f=document.createElement('iframe'); f.title='내 일정'; f.srcdoc=html; me.replaceChildren(f); f.onload=()=>f.contentWindow?.focus();
+    }catch(e){ if(box===me){ me.innerHTML='<p>내 일정을 열지 못했어요. 인터넷을 확인해 주세요. <button class="btn sm">닫기</button></p>'; me.querySelector('button').onclick=PLAN.close; } }
+  },
+  close(){ box?.remove(); box=null; src=[]; days=new Map(); document.documentElement.style.overflow=''; }
+};
+document.addEventListener('click',e=>{ if(e.target.closest?.('[data-plan=open]')) PLAN.open(); });
+sb?.auth.onAuthStateChange(ev=>{ if(ev==='SIGNED_OUT') PLAN.close(); });
+}
 </script>
 
 </body>
