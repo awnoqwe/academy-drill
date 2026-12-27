@@ -2333,6 +2333,16 @@ function unitList(st, units){
 /* --- 학생: 오늘 (시간표·숙제·카드·시험을 한 화면에) --- */
 const TD_CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const TD_CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// 이번 주차: 이름에 'N주차'가 있는 단원·카드 덱은 과목마다 가장 높은 주차만 오늘 화면에 띄운다(자료실의 '이번 주차 자료'와 같은 규칙). 주차가 없는 것은 늘 띄운다.
+function wkSplit(list, info){   // info(x) → {subj, week}. 돌려주는 값: 이번 주차 묶음, 주차 없는 것
+  const top={}, at=list.map(x=>({x, ...info(x)})); at.forEach(o=>{ if(o.week) top[o.subj]=Math.max(top[o.subj]||0, o.week); });
+  return {now:at.filter(o=>o.week&&o.week===top[o.subj]), plain:at.filter(o=>!o.week).map(o=>o.x)};
+}
+const wkNum = s => +(/(\d+)\s*주\s*차/.exec(s)||[])[1]||0;
+const wkUnits = g => wkSplit(gradeUnits(g), u=>({subj:u.subj, week:wkNum(u.name)}));
+const wkDecks = () => wkSplit(FC.decks, d=>({subj:wkNum(d.name)?d.name.split(/\d+\s*주\s*차/)[0].trim():'', week:wkNum(d.name)}));
+const wkUnitTitle = o => `${o.subj} ${o.week}주차 ${o.x.name.replace(/^.*?\d+\s*주\s*차\s*/,'').replace(/^[①-⑳]\s*/,'').split(' · ')[0]}`.trim();
+const flSum = ids => { const c=flCounts(ids); return c.nw+c.lrn+c.rev; };
 function vTodayTab(){
   const st=S.me, now=new Date(), hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
   const date=`${now.getMonth()+1}월 ${now.getDate()}일 ${WEEK[(now.getDay()+6)%7]}요일`;
@@ -2348,13 +2358,18 @@ function vTodayTab(){
   // 해야 할 것
   const hwReady = HW.owner===st.id && HW.status==='ready';
   const hw = hwReady ? HW.list.filter(h=>!h.done_at).sort((a,b)=>a.due.localeCompare(b.due)) : [];
-  const cards = flTodayTotal();
-  const mine = gradeCards(st.grade), q = st.queue.filter(id=>mine.some(c=>c.id===id)).length;
+  const go = (kind, attr, title, due='') => `<div class="td-item"><button class="td-main" ${attr}><span class="td-kind">${kind}</span><span class="td-t">${title}</span><span class="td-due">${due}${TD_CHEV}</span></button></div>`;
+  const mine = gradeCards(st.grade), wu = wkUnits(st.grade), wuIds = [...wu.now.map(o=>o.x.id), ...wu.plain.map(u=>u.id)];
+  const q = st.queue.filter(id=>mine.some(c=>c.id===id&&wuIds.includes(c.unit))).length;
+  const wd = flTodayTotal() ? wkDecks() : {now:[],plain:[]};
+  const deckRow = (ids, name) => { const n=ids.length?flSum(ids):0; return n ? go('카드', `data-fstudy="${esc(ids.join(','))}"`, `${esc(name)} ${n}장`) : ''; };
   const seen = mine.filter(c=>st.cards[c.id]?.seen).length;
   const rows = [
     ...hw.map(h=>`<div class="td-item"><button class="td-main" ${h.link?`data-hwgo="${esc(h.id)}"`:'data-tab="schedule"'}><span class="td-kind">숙제</span><span class="td-t">${esc(h.title)}</span><span class="td-due ${hwDday(h.due)<0?'late':''}">${hwWhen(h.due)}</span></button><button class="td-check" data-hwdone="${esc(h.id)}" data-v="1" aria-label="${esc(h.title)} 다 했어요">${TD_CHECK}</button></div>`),
-    cards ? `<div class="td-item"><button class="td-main" data-fstudy="all"><span class="td-kind">카드</span><span class="td-t">오늘 카드 ${cards}장</span><span class="td-due">${TD_CHEV}</span></button></div>` : '',
-    q ? `<div class="td-item"><button class="td-main" data-tab="kor"><span class="td-kind">드릴</span><span class="td-t">다시 풀 문제 ${q}개</span><span class="td-due">${TD_CHEV}</span></button></div>` : ''
+    deckRow(wd.plain.map(d=>d.id), '오늘 카드'),
+    ...[...new Set(wd.now.map(o=>o.subj))].map(s=>{ const g=wd.now.filter(o=>o.subj===s); return deckRow(g.map(o=>o.x.id), `${s} ${g[0].week}주차`.trim()); }),
+    ...wu.now.map(o=>{ const s=unitStats(st,o.x.id); return s.seen<s.total ? go('드릴', `data-wkgo="${esc(o.x.id)}"`, esc(wkUnitTitle(o)), `${s.seen}/${s.total} `) : ''; }),
+    q ? go('드릴', wu.now.length?'data-wkgo=""':'data-tab="kor"', `다시 풀 문제 ${q}개`) : ''
   ].filter(Boolean);
   const todo = rows.length ? `<div class="td-list">${rows.join('')}</div>`
     : `<p class="note td-empty">${hwReady||HW.status!=='loading'?'남은 숙제가 없어요.':'숙제를 불러오는 중…'}</p>`;
@@ -2366,7 +2381,7 @@ function vTodayTab(){
     <section class="td-sec"><h3 class="td-h">해야 할 것${hw.length?`<span>숙제 ${hw.length}개 남음</span>`:''}</h3>${todo}</section>
     ${ex?`<section class="td-sec"><h3 class="td-h">시험</h3><button class="td-exam" data-tab="schedule"><span>${esc(ex.e.title)}<small>${esc(ex.e.date)}</small></span><b>${ex.d?'D-'+ex.d:'당일'}</b></button></section>`:''}
     ${(()=>{ const un=scheduleUnread().slice().sort((a,b)=>b.created-a.created); return un.length?`<section class="td-sec"><h3 class="td-h">새 소식 ${un.length}개</h3><div class="td-list">${un.slice(0,2).map(e=>`<div class="td-item"><button class="td-main" data-news-go="notice"><span class="td-kind">${e.type==='exam'?'시험':'학원'}</span><span class="td-t">${esc(e.title)}</span><span class="td-due">${TD_CHEV}</span></button></div>`).join('')}</div></section>`:''; })()}
-    <section class="td-sec"><div class="td-list"><div class="td-item"><button class="td-main" data-tab="kor"><span class="td-kind">드릴</span><span class="td-t">단원 골라 풀기</span><span class="td-due">푼 문제 ${seen}/${mine.length} ${TD_CHEV}</span></button></div></div></section>
+    ${wu.now.length?'':`<section class="td-sec"><div class="td-list">${go('드릴','data-tab="kor"','단원 골라 풀기',`푼 문제 ${seen}/${mine.length} `)}</div></section>`}
     ${libToday()}
   </div>`;
 }
@@ -3731,7 +3746,10 @@ function bindFlash(){
     else if(a==='quit'){ if(S.fl.uns){ S.fl.uns=0; persist(); } if(S.fl.back==='drill') go('drill'); else { S.tab='flash'; go('home'); } }
   });
   q('[data-fa1]').forEach(b=>b.onclick=()=>flAnswer(+b.dataset.fa1));
-  q('[data-fstudy]').forEach(b=>b.onclick=()=>flStart('study', b.dataset.fstudy==='all'?null:[b.dataset.fstudy]));
+  q('[data-fstudy]').forEach(b=>b.onclick=()=>flStart('study', b.dataset.fstudy==='all'?null:b.dataset.fstudy.split(',')));
+  // 오늘 화면의 이번 주차 드릴: 그 단원만 고른 채 드릴 탭을 연다. 빈 값(다시 풀 문제)이면 막힌 문제가 있는 단원을 고른다
+  q('[data-wkgo]').forEach(b=>b.onclick=()=>{ const w=wkUnits(S.me.grade), all=[...w.now.map(o=>o.x.id), ...w.plain.map(u=>u.id)], has=new Set(S.me.queue.map(id=>CARDS.find(c=>c.id===id)?.unit));
+    const ids=b.dataset.wkgo?[b.dataset.wkgo]:all.filter(u=>has.has(u)); if(!ids.length) return; S.subj=unitInfo(ids[0]).subj; S.picked=new Set(ids.filter(u=>unitInfo(u).subj===S.subj)); S.tab='kor'; render(); window.scrollTo(0,0); });
   q('[data-fcram]').forEach(b=>b.onclick=()=>flStart('cram', [b.dataset.fcram], flShuffle(FC.cards.filter(c=>c.deck_id===b.dataset.fcram).map(c=>c.id))));
   q('[data-flink]').forEach(b=>b.onclick=()=>{
     const linked=FC.cards.filter(x=>x.links.includes(b.dataset.flink)), p=flPri();
