@@ -1638,9 +1638,12 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .pv-open{display:none;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid var(--glass-line);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
 .side{display:flex;flex-direction:column;gap:12px}
 .side.pc,.side-links{display:none}
-#plan{position:fixed;inset:0;z-index:900;background:#17161d}
+#plan{position:fixed;inset:0;z-index:900;background:var(--paper)}
 #plan iframe{display:block;width:100%;height:100%;border:0}
-#plan p{margin:0;padding:24px;color:#eceaf2}
+#plan p{margin:0;padding:24px;color:var(--ink)}
+.td-lessons .kind{font-size:12px;font-weight:700;color:var(--omr);margin-right:6px}
+.td-lessons .sub{display:block;margin-top:3px;font-size:13px;font-weight:500;color:var(--muted);overflow-wrap:anywhere}
+.td-lessons.by-day li{grid-template-columns:86px minmax(0,1fr)}
 /* ===== PC: 선생님·원장 메뉴를 왼쪽에 ===== */
 @media (min-width:900px){
   .wrap.pv{padding-top:0}
@@ -2273,7 +2276,8 @@ function vTodayTab(){
   if(TT.owner!==st.id||TT.status==='idle'||TT.status==='loading') lessons='<p class="note">시간표를 불러오는 중…</p>';
   else {
     const r = TT.status==='ready'&&TT.class ? myLessons(TT.timetables||[], now, {grade:TT.grade, school:TT.school}) : {t:null, lessons:[]};
-    lessons = r.lessons.length ? `${r.t?.kind==='dated'?`<p class="tt-flag">${esc(r.t.title||'변동 시간표')} · ${ttWhen(r.t)}</p>`:''}<ol class="td-lessons">${r.lessons.map(l=>`<li class="${l.end<=hm?'past':l.start<=hm?'now':''}"><span class="td-time">${esc(l.start)}<small>~${esc(l.end)}</small></span><b>${esc(l.text)}</b></li>`).join('')}</ol>`
+    const extra=mlOn(ymdOf(now)), all=[...r.lessons.map(l=>({...l, h:`<b>${esc(l.text)}</b>`})), ...extra.map(l=>({...l, h:mlText(l)}))].sort((a,b)=>a.start.localeCompare(b.start));
+    lessons = all.length ? `${r.t?.kind==='dated'?`<p class="tt-flag">${esc(r.t.title||'변동 시간표')} · ${ttWhen(r.t)}</p>`:''}<ol class="td-lessons">${all.map(l=>`<li class="${l.end<=hm?'past':l.start<=hm?'now':''}"><span class="td-time">${esc(l.start)}<small>~${esc(l.end)}</small></span>${l.h}</li>`).join('')}</ol>`
       : '<p class="note td-empty">오늘은 시간표가 없어요.</p>';
   }
   // 해야 할 것
@@ -5388,6 +5392,7 @@ Object.assign(API, {
     const {error}=await sb.from('academies').update({name, code}).eq('id',AID()); if(error) throw new Error(/duplicate|unique/.test(error.message)?'dup_code':'network');
     S.academy.name=name; S.academy.code=code;
   },
+  async myLessons(){ if(DEMO) return []; const {data,error}=await sb.rpc('my_lessons_student',{p_token:S.scheduleToken}); if(error) throw error; return data||[]; },
   async ttStudent(){
     if(DEMO){ const db=ownerDemo(), st=db.students[S.me.id]||S.me, o=db.owner; return {class:(o.classes.find(c=>c.id===st.class_id)||{}).name||null, school:st.school||null, grade:st.grade,
       timetables:st.class_id?o.timetables.filter(t=>t.cells[st.class_id]).map(t=>({...t, cell:t.cells[st.class_id]})):[]}; }
@@ -5562,14 +5567,39 @@ function ttStudentSection(){
   return weekTable(TT.timetables, who, esc(TT.class)+(TT.school?' · '+esc(TT.school):''));
 }
 const vScheduleBeforeTT = vSchedule;
-vSchedule = () => ttStudentSection() + vScheduleBeforeTT();
+vSchedule = () => mlSection() + ttStudentSection() + vScheduleBeforeTT();
+
+/* --- 학생 화면: 선생님이 '내 일정'에서 연결해 준 내 보충 --- */
+let ML={owner:'', status:'idle', list:[]};
+async function mlLoad(){
+  const owner=S.me.id; ML={owner, status:'loading', list:ML.owner===owner?ML.list:[]};
+  try{ const list=await API.myLessons(); if(ML.owner!==owner) return; ML={owner, status:'ready', list}; try{ loc().mlSnap={sid:owner, list}; saveLoc(); }catch(e){} }
+  catch(e){ if(ML.owner!==owner) return; const snap=loc().mlSnap; ML={owner, status:'ready', list:snap?.sid===owner?snap.list:ML.list}; }
+  if(S.screen==='home') render();
+}
+const mlDay = (a,b) => Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
+const mlHas = (v,k) => v.r===true ? k>=v.d && (!v.u||k<=v.u) && !(v.x||[]).includes(k) && mlDay(v.d,k)%7===0 : v.d===k;
+const mlHm = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const mlOn = k => (ML.owner===S.me?.id?ML.list:[]).filter(v=>mlHas(v,k)).map(v=>({d:k, start:mlHm(v.t), end:mlHm(v.t+v.len), s:v.s||'', w:v.w||'', p:v.p||''}));
+const mlText = l => `<b><span class="kind">보충</span>${esc(l.s||'수업')}${l.w||l.p?`<span class="sub">${esc([l.w,l.p].filter(Boolean).join(' · '))}</span>`:''}</b>`;
+function mlSection(){ // 매주 하는 보충은 앞으로 2주, 하루짜리는 앞으로 잡힌 것 전부
+  if(ML.owner!==S.me?.id||!ML.list.length) return '';
+  const now=new Date(), today=ymdOf(now), keys=new Set(ML.list.filter(v=>v.r!==true&&v.d>=today).map(v=>v.d));
+  for(let i=0;i<14;i++) keys.add(ymdOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()+i)));
+  const list=[...keys].sort().flatMap(k=>mlOn(k).sort((a,b)=>a.start.localeCompare(b.start))).slice(0,30); if(!list.length) return '';
+  const day=k=>{ const d=new Date(k+'T00:00:00'); return k===today?'오늘':`${d.getMonth()+1}/${d.getDate()} ${WEEK[(d.getDay()+6)%7]}`; };
+  return `<section class="td-sec"><h3 class="td-h">내 보충</h3><ol class="td-lessons by-day">${list.map(l=>`<li><span class="td-time">${day(l.d)}<small>${l.start}~${l.end}</small></span>${mlText(l)}</li>`).join('')}</ol></section>`;
+}
+document.addEventListener('visibilitychange', ()=>{ if(!DEMO && document.visibilityState==='visible' && S.screen==='home' && S.me && !PV && ML.status==='ready') mlLoad(); });
 
 function bindOwner(){
   if(S.screen==='admin' && S.ownerMode && S.admin && !S.ow) queueMicrotask(owLoad);
   if(S.screen==='home' && S.me && TT.owner!==S.me.id) queueMicrotask(ttLoad);
+  if(S.screen==='home' && S.me && ML.owner!==S.me.id) queueMicrotask(mlLoad);
   const q=sel=>app.querySelectorAll(sel), act=(a,fn)=>q(`[data-act=${a}]`).forEach(b=>b.addEventListener('click',fn));
   act('adminRefresh', ()=>{ S.ow=null; });
-  act('logout', ()=>{ TT={owner:'',status:'idle'}; });
+  act('logout', ()=>{ TT={owner:'',status:'idle'}; ML={owner:'',status:'idle',list:[]}; });
+  if(S.screen==='home' && S.me) q('[data-sreload]').forEach(b=>b.addEventListener('click',mlLoad));
   act('adminOut', ()=>{ S.ow=null; S.ownerMode=false; });
   q('[data-omode]').forEach(b=>b.onclick=()=>{ S.ownerMode=b.dataset.omode==='1'; if(S.screen==='adminStudent'){ S.manage={}; S.qz=null; go('admin'); } else render(); });
   q('[data-otab]').forEach(b=>b.onclick=()=>{ S.otab=b.dataset.otab; S.ttEdit=null; S.owEdit=null; if(S.ow){ S.ow.msg=''; S.ow.err=''; } render(); });
@@ -6527,7 +6557,7 @@ bindFlash = function(){ bindBeforeLib(); bindLib(); };
    일정·숙제는 그 학년 학생 중 한 명이라도 받은 것을 보여 준다. */
 const PV_ID='preview';
 const PV_TAB={stu:'today',qna:'qna',schedule:'schedule',drill:'kor',flash:'flash',hw:'schedule',lib:'lib'};
-const PV_SNAP=['snap','flashSnap','hwSnap','ttSnap','flashPri'];
+const PV_SNAP=['snap','flashSnap','hwSnap','ttSnap','mlSnap','flashPri'];
 const pvMates=g=>new Set(S.admin.students.filter(s=>s.approved!==false&&s.grade===g).map(s=>s.id));
 function pvClasses(g){ const n={}; S.admin.students.forEach(s=>{ if(s.approved!==false&&s.grade===g&&s.class_id) n[s.class_id]=(n[s.class_id]||0)+1; }); return Object.keys(n).sort((a,b)=>n[b]-n[a]); }
 const PV_RPC={
@@ -6553,6 +6583,11 @@ const PV_RPC={
     if(!pv.cls) return {data:{class:null, school:null, grade:pv.grade, timetables:[]}};
     const cls=pv.cls, t=await sb.from('timetables').select('*').eq('academy_id',AID()); if(t.error) return {error:t.error};
     return {data:{class:pv.names[cls]||null, school:null, grade:pv.grade, timetables:t.data.filter(x=>x.cells?.[cls]).map(x=>({...x, cell:x.cells[cls]}))}};
+  },
+  async my_lessons_student(pv){ // 내가 이 학년 학생에게 연결한 보충
+    const ids=[...pvMates(pv.grade)]; if(!ids.length) return {data:[]};
+    const r=await sb.from('my_blocks').select('id,v').in('v->>sid',ids); if(r.error) return {error:r.error};
+    return {data:r.data.filter(b=>b.v.k!==1).map(b=>({id:b.id, s:b.v.s, w:b.v.w, p:b.v.p, d:b.v.d, t:b.v.t, len:b.v.len, r:b.v.r, u:b.v.u, x:b.v.x}))};
   },
   async qna_list(){
     const st=new Map(S.admin.students.map(s=>[s.id,s])), cd=new Map(S.admin.cards.map(c=>[c.id,c]));
@@ -6586,7 +6621,7 @@ saveLoc=function(){
 };
 function pvReset(){
   FC={owner:'', status:'idle', decks:[], cards:[], states:{}, newToday:new Set(), saveFail:'', flushing:false};
-  HW={owner:'', status:'idle', list:[]}; TT={owner:'', status:'idle'}; LIB={owner:'', status:'idle', items:[], at:0, ttl:3600, note:''};
+  HW={owner:'', status:'idle', list:[]}; TT={owner:'', status:'idle'}; ML={owner:'', status:'idle', list:[]}; LIB={owner:'', status:'idle', items:[], at:0, ttl:3600, note:''};
   sched={groups:[],events:[],reads:{}}; scheduleOwner=''; scheduleStatus='loading'; pushBoundStudent=''; pushEnabled=false; pushMessage='';
   (S.qPhotos||[]).forEach(p=>URL.revokeObjectURL(p.url)); if(DL) dlClose();
   Object.assign(S, {qna:null, qnaErr:'', qnaCard:null, qnaMine:false, confirmRep:null, toast:'', qPhotos:[], libwk:null, saveFail:false, offline:false, subj:null, set:[], idx:0, results:[], fl:null, qT0:null});
@@ -6642,7 +6677,10 @@ document.addEventListener('change', e=>{
 /* ===== 내 일정: planner.html을 전체 화면으로 띄운다. 일정은 my_blocks 표에 있고 만든 본인만 읽고 쓴다 ===== */
 {
 const ok=r=>{ if(r.error) throw r.error; return r.data; }, min=s=>{ const [h,m]=String(s||'').split(':').map(Number); return h*60+m; };
-let box=null, src=[], srcAt=0, days=new Map(), named=true;
+let box=null, src=[], srcAt=0, days=new Map(), named=true, kids=[], kidsReady=false;
+// 화면 색은 지금 아페라 테마(밝게·어둡게, 강조색)를 그대로 넘긴다
+const SKIN=['--paper','--sheet','--ink','--muted','--rule','--rule-strong','--hover','--track','--bad','--cta','--cta-ink','--omr','--omr-soft'];
+const skin=()=>{ const c=getComputedStyle(document.documentElement); return 'color-scheme:'+(darkNow()?'dark':'light')+';'+SKIN.map(k=>k+':'+c.getPropertyValue(k).trim()).join(';'); };
 // 내 시간표 이름이 붙은 수업만. 같은 수업을 여러 반이 들으면 한 칸으로, 쉬는 시간(10분 이하)만 끼고 이어지면 한 덩어리로 묶는다
 function dayLessons(k){
   if(days.has(k)) return days.get(k);
@@ -6664,13 +6702,21 @@ function dayLessons(k){
 }
 async function lessonSource(){
   if(Date.now()-srcAt<6e5) return;
-  const mine=(await API.myAcademies()).filter(a=>a.member), use=mine.filter(a=>aliasList(a.alias).length);
+  const every=await API.myAcademies(), mine=every.filter(a=>a.member), use=mine.filter(a=>aliasList(a.alias).length);
+  if(!DEMO){ // 보충에 연결할 학생: 내가 볼 수 있는 학원의 승인된 학생
+    const list=[]; for(let i=0;;i+=1000){ const d=ok(await sb.from('students').select('id,nick,grade,academy_id').eq('approved',true).order('id').range(i,i+999)); list.push(...d); if(d.length<1000) break; }
+    const nm=new Map(every.map(a=>[a.id,a.name]));
+    kids=list.filter(s=>nm.has(s.academy_id)).map(s=>({id:s.id, nick:s.nick, grade:s.grade, academy:nm.get(s.academy_id)}))
+      .sort((x,y)=>x.academy.localeCompare(y.academy,'ko')||GRADES.indexOf(x.grade)-GRADES.indexOf(y.grade)||x.nick.localeCompare(y.nick,'ko')); kidsReady=true;
+  }
   const next=await Promise.all(use.map(async a=>{
     const [classes,timetables]=DEMO ? [ownerDemo().owner.classes,ownerDemo().owner.timetables]
       : (await Promise.all([sb.from('classes').select('id,name').eq('academy_id',a.id), sb.from('timetables').select('*').eq('academy_id',a.id)])).map(ok);
     return {name:a.name, al:aliasList(a.alias), classes, timetables};
   }));
-  src=next; named=use.length>0||!mine.length; srcAt=Date.now(); days=new Map();
+  // 이름을 정하라는 안내는 가져올 시간표가 실제로 있을 때만 띄운다
+  named=use.length>0||!mine.length||DEMO||!ok(await sb.from('timetables').select('id').in('academy_id',mine.map(a=>a.id)).limit(1)).length;
+  src=next; srcAt=Date.now(); days=new Map();
 }
 const demoSet=f=>{ const o=loc().planBlocks||={}; f(o); saveLoc(); };
 window.PLAN={
@@ -6683,7 +6729,7 @@ window.PLAN={
   async set(id,v){ if(DEMO) return demoSet(o=>o[id]=v); ok(await sb.from('my_blocks').upsert({id,v},{onConflict:'user_id,id'})); },
   async del(id){ if(DEMO) return demoSet(o=>delete o[id]); ok(await sb.from('my_blocks').delete().eq('id',id)); },
   async many(list){ if(DEMO) return demoSet(o=>list.forEach(([id,v])=>o[id]=v)); for(let i=0;i<list.length;i+=300) ok(await sb.from('my_blocks').upsert(list.slice(i,i+300).map(([id,v])=>({id,v})),{onConflict:'user_id,id'})); },
-  day:dayLessons, has:()=>src.length>0,
+  day:dayLessons, has:()=>src.length>0, kids:()=>kids, kidsReady:()=>kidsReady,
   hint:()=>named?'':'선생님 화면 맨 위의 이름을 눌러 시간표 이름을 정하면, 아페라 수업도 여기에 나와요.',
   async open(){
     if(box) return;
@@ -6692,10 +6738,10 @@ window.PLAN={
     try{ // 주소로 바로 열면 오프라인용 저장본(sw.js)이 이 화면으로 바뀌므로, 내용을 받아서 넣는다
       const r=await fetch('./planner.html',{cache:'no-cache'}); if(!r.ok) throw new Error(r.status);
       const html=await r.text(); if(box!==me) return;
-      const f=document.createElement('iframe'); f.title='내 일정'; f.srcdoc=html; me.replaceChildren(f); f.onload=()=>f.contentWindow?.focus();
+      const f=document.createElement('iframe'); f.title='내 일정'; f.srcdoc=html.replace('<html lang="ko">',()=>`<html lang="ko" style="${skin()}">`); me.replaceChildren(f); f.onload=()=>f.contentWindow?.focus();
     }catch(e){ if(box===me){ me.innerHTML='<p>내 일정을 열지 못했어요. 인터넷을 확인해 주세요. <button class="btn sm">닫기</button></p>'; me.querySelector('button').onclick=PLAN.close; } }
   },
-  close(){ box?.remove(); box=null; src=[]; days=new Map(); document.documentElement.style.overflow=''; }
+  close(){ box?.remove(); box=null; src=[]; days=new Map(); kids=[]; kidsReady=false; document.documentElement.style.overflow=''; }
 };
 document.addEventListener('click',e=>{ if(e.target.closest?.('[data-plan=open]')) PLAN.open(); });
 sb?.auth.onAuthStateChange(ev=>{ if(ev==='SIGNED_OUT') PLAN.close(); });
