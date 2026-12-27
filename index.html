@@ -1662,18 +1662,20 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .inkzone.on img{-webkit-user-drag:none;pointer-events:none}
 .inkpad{display:none;box-sizing:border-box;height:600px;border:1px dashed var(--rule);border-radius:12px;padding:10px 14px;font-size:12.5px;color:var(--faint)}
 .inkzone.on .inkpad{display:block}
-.inkbar{display:flex;flex-wrap:wrap;gap:6px}
-.inkbar.on{position:sticky;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:5;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:5px}
-.inktools{display:none;flex-wrap:wrap;gap:4px}.inkbar.on .inktools{display:flex}
-.inkbar button{border:0;background:none;color:var(--muted);font:600 13.5px/1 var(--f-body);padding:0 11px;min-height:36px;border-radius:8px;cursor:pointer}
-.inkbar:not(.on){margin-block:-8px}.inkbar:not(.on) button{border:1px solid var(--rule);min-height:32px}
-@media (max-width:560px){.inkbar.on{gap:3px}.inkbar.on .inktools{display:contents}.inkbar.on button{font-size:13px;padding:0 9px;min-height:32px}}
-.inkbar button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+/* 문제 번호는 왼쪽, 필기 버튼은 오른쪽. 버튼은 켜도 꺼도 크기와 자리가 같고 도구만 왼쪽으로 펼쳐진다 */
+.qno{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden;white-space:nowrap}
+.qno b{color:var(--ink);font-size:14px;font-weight:700;flex:none}
+.qno .unit{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#app[data-screen="drill"] .meta{align-items:center;flex-wrap:nowrap;gap:12px}
+#app[data-screen="drill"] .meta:has(.inkbar.on){position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);padding-block:8px;margin-block:-8px}
+.inkbar{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto}
+.inktools{display:none;gap:2px;background:var(--sheet);border-radius:10px}.inkbar.on .inktools{display:flex}
+.inkbar button{box-sizing:border-box;border:0;background:none;color:var(--muted);font:600 13.5px/1 var(--f-body);padding:0 11px;height:36px;border-radius:10px;cursor:pointer;white-space:nowrap;transition:background .18s,color .18s,opacity .18s;-webkit-tap-highlight-color:transparent}
+.inkbar button[aria-pressed="true"]{background:var(--track);color:var(--ink)}
+.inkbar button:active:not(:disabled){opacity:.6}
 .inkbar button:disabled{opacity:.35;cursor:default}
-.inkbar button{transition:background .18s,color .18s,opacity .18s,transform .18s var(--ease);-webkit-tap-highlight-color:transparent}
-.inkbar button:active:not(:disabled){transform:scale(.9);background:var(--hover);transition-duration:.05s}
-.inkbar button[aria-pressed="true"]:active{background:var(--ink)}
-@media (hover:hover){.inkbar button:not([aria-pressed="true"]):not(:disabled):hover{background:var(--hover);color:var(--ink)}}
+.inkbar [data-ink="on"],.inkbar [data-ink="on"][aria-pressed="true"]{background:#fff;color:#121212;border:1px solid var(--rule);font-weight:700;padding:0 14px}
+@media (max-width:560px){.inkbar{gap:4px}.inkbar .inktools button{font-size:13px;padding:0 8px}.meta:has(.inkbar.on) .qno{display:none}}
 .inkpad{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.inkbar *{transition:none!important}}
 #app[data-screen="drill"] .opt{font-size:16px;font-weight:500;line-height:1.65}
@@ -2488,8 +2490,7 @@ function vDrill(){
     <span class="combo mono">${S.idx+1} / ${n}${S.combo>=2?` · 콤보 <b>${S.combo}</b>`:''}</span></div>
   <div class="track" aria-hidden="true"><div class="fill" style="width:${(S.idx+(done?1:0))/n*100}%"></div></div>
   <article class="sheet">
-    <div class="meta"><span class="unit">${unitName(c.unit)}${retry?' · 다시':''}</span><span>${esc(c.tag)}</span></div>
-    ${inkBar()}
+    <div class="meta"><span class="qno"><b>${esc(c.tag)}</b>${c.tag===unitName(c.unit)?'':`<span class="unit">${unitName(c.unit)}</span>`}${retry?'<span class="unit">다시</span>':''}</span>${inkBar()}</div>
     <div class="inkzone"><p class="trigger">${mtx(c.stem)}</p>
     ${c.passage?`<div class="passage ${c.poem?'poem':''}">${psg(c.passage)}</div>`:''}
     <div class="inkpad"><span>풀이 칸</span></div><canvas class="ink" aria-hidden="true"></canvas></div>
@@ -2506,7 +2507,7 @@ const inkTablet = () => navigator.maxTouchPoints>0 && Math.min(innerWidth,innerH
 const inkHas = () => inkTablet() || !!loc().inkPen;
 const inkOn = () => inkHas() && (loc().ink ?? true);
 const inkBar = () => { const on=inkOn(), b=(k,t,p,l)=>`<button type="button" data-ink="${k}"${p==null?'':` aria-pressed="${p}"`}${l?` aria-label="${l}"`:''}>${t}</button>`;
-  return `<div class="inkbar${on?' on':''}"${inkHas()?'':' hidden'}>${b('on','필기',on)}<span class="inktools">${b('pen','펜',INK.tool==='pen')}${b('erase','지우개',INK.tool==='erase')}${b('undo','되돌리기')}${b('clear','모두 지우기')}</span></div>`; };
+  return `<div class="inkbar${on?' on':''}"${inkHas()?'':' hidden'}><span class="inktools">${b('pen','펜',INK.tool==='pen')}${b('erase','지우개',INK.tool==='erase')}${b('undo','되돌리기')}${b('clear','모두 지우기')}</span>${b('on','필기',on)}</div>`; };
 function inkMount(){
   if(INK.ro){ INK.ro.disconnect(); INK.ro=null; }
   INK.cur=null; INK.pen=false; INK.moving=false;
@@ -2525,18 +2526,18 @@ function inkMount(){
     const P={on, pen:INK.tool==='pen', erase:INK.tool==='erase'}; bar.querySelectorAll('[data-ink]').forEach(b=>{ if(b.dataset.ink in P) b.setAttribute('aria-pressed',P[b.dataset.ink]); });
     bar.querySelector('[data-ink=undo]').disabled=!INK.hist.length; bar.querySelector('[data-ink=clear]').disabled=!INK.st.length; };
   const keep=()=>{ INK.hist.push(INK.st.slice()); if(INK.hist.length>60) INK.hist.shift(); };
-  // 켜면 도구 막대가 '필기' 버튼에서 옆으로 펼쳐지고 풀이 칸이 아래로 열린다. 끄면 거꾸로 접힌 뒤 꺼진다
+  // 켜면 도구가 '필기' 버튼에서 왼쪽으로 펼쳐지고 풀이 칸이 아래로 열린다. 끄면 거꾸로 접힌 뒤 꺼진다
   let moves=[];
   const setOn=v=>{ loc().ink=v; saveLoc(); moves.forEach(a=>a.cancel()); moves=[]; cv.style.height='';
     if(v){ sync(); size(); }
     if(matchMedia('(prefers-reduced-motion:reduce)').matches||!bar.animate){ sync(); size(); return; }
-    const btn=bar.querySelector('[data-ink=on]'), pad=z.querySelector('.inkpad'), tools=[...bar.querySelectorAll('.inktools button')], ms=v?460:300;
+    const btn=bar.querySelector('[data-ink=on]'), pad=z.querySelector('.inkpad'), box=bar.querySelector('.inktools'), tools=[...box.children].reverse(), ms=v?460:300;
     btn.setAttribute('aria-pressed',v);
-    const o={duration:ms, easing:v?'cubic-bezier(.16,1,.3,1)':'cubic-bezier(.4,0,.2,1)', fill:'both', direction:v?'normal':'reverse'}, w=btn.offsetLeft+btn.offsetWidth+5, h=btn.offsetTop+btn.offsetHeight+5;
+    const o={duration:ms, easing:v?'cubic-bezier(.16,1,.3,1)':'cubic-bezier(.4,0,.2,1)', fill:'both', direction:v?'normal':'reverse'};
     cv.style.height=cv.clientHeight+'px'; INK.moving=true;
-    moves=[ bar.animate([{clipPath:`inset(0 calc(100% - ${w}px) calc(100% - ${h}px) 0 round 12px)`},{clipPath:'inset(0 0 0 0 round 12px)'}],o),
+    moves=[ box.animate([{clipPath:'inset(0 0 0 100% round 10px)'},{clipPath:'inset(0 0 0 0 round 10px)'}],o),
       pad.animate([{height:'0px',opacity:0,paddingBlock:'0px'},{opacity:1,offset:.4},{height:pad.offsetHeight+'px',opacity:1}],{...o,duration:ms*1.25}),
-      ...tools.map((t,i)=>t.animate([{opacity:0,transform:'translateX(-28px)'},{opacity:1,transform:'none'}],{...o,delay:v?50+i*45:0})) ];
+      ...tools.map((t,i)=>t.animate([{opacity:0,transform:'translateX(32px)'},{opacity:1,transform:'none'}],{...o,delay:v?50+i*45:0})) ];
     const mine=moves; Promise.all(mine.map(a=>a.finished)).then(()=>{ if(moves!==mine) return; mine.forEach(a=>a.cancel()); moves=[]; INK.moving=false; cv.style.height=''; if(z.isConnected){ sync(); size(); } },()=>{}); };
   bar.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{ const a=b.dataset.ink;
     if(a==='on'){ setOn(!inkOn()); return; }
