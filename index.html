@@ -1635,12 +1635,13 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .pv-in .btn{margin-left:auto;white-space:nowrap}
 .pv-bar small{font-size:12px;color:var(--muted)}
 #app.pv .brand{position:static;padding-top:12px}
-.pv-open{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid var(--glass-line);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
+.pv-open{display:none;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid var(--glass-line);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
 .side{display:flex;flex-direction:column;gap:12px}
 .side.pc{display:none}
 /* ===== PC: 선생님·원장 메뉴를 왼쪽에 ===== */
 @media (min-width:900px){
   .wrap.pv{padding-top:0}
+  .pv-open{display:flex}
   .wrap:has(> .side){max-width:860px;padding-left:220px}
   .wrap:has(> .side) > .brand{margin-left:-220px}
   .side,.side.pc{display:flex;position:fixed;top:98px;left:calc(50% - 430px + 18px);width:172px;max-height:calc(100vh - 114px);overflow-y:auto;scrollbar-width:none;padding-bottom:2px;z-index:5;animation:none!important}
