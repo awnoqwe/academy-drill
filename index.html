@@ -1720,7 +1720,7 @@ const subjectsOf = units => [...new Set(units.map(u=>u.subj))];
 const UNITS = { map:(...a)=>allUnits().map(...a), filter:(...a)=>allUnits().filter(...a), reduce:(...a)=>allUnits().reduce(...a), find:(...a)=>allUnits().find(...a) };
 
 /* ===== 예시 문제 (데모 모드 전용. 서버 모드에서는 DB의 cards 테이블에서 받아 온다)
-   grades: 보여 줄 학년, opts: 문제를 보고 '떠올려야 할 것' 후보, ans: 정답 번호(0부터, 여러 개 가능) */
+   grades: 보여 줄 학년, opts: 선택지, ans: 정답 번호(0부터, 여러 개 가능) */
 const SAMPLE_CARDS = [
  {id:'g1',grades:['중1','중2'],unit:'gram',tag:'기본형·품사',
   stem:'밑줄 친 말의 기본형과 품사를 쓰시오.',
@@ -2139,7 +2139,7 @@ function demoMerge(from, into){
 
 /* ===== 화면 상태 ===== */
 const S = {screen:'entry', me:null, code:'', grade:'중1', picked:new Set(), size:5,
-  set:[], idx:0, phase:'think', sel:new Set(), excluded:new Set(), results:[], combo:0, best:0, retryIds:new Set(),
+  set:[], idx:0, phase:'choose', sel:new Set(), excluded:new Set(), results:[], combo:0, best:0, retryIds:new Set(),
   admin:null, gradeFilter:'전체', view:null, err:'', busy:false, saveFail:false, form:{code:'',nick:'',phone:'',email:'',q:''},
   tab:'today', news:'schedule', qna:null, qnaErr:'', qnaCard:null, qnaMine:false, adminTab:'stu', ans:{}, confirmDel:null, toast:''};
 const app = document.getElementById('app');
@@ -2448,18 +2448,16 @@ function vDrill(){
   const done = S.phase==='feedback';
   const r = S.results[S.results.length-1];
   let opts = '', acts = '', fb = '';
-  if(S.phase!=='think'){
+  {
     opts = `${done?'':'<p class="note">아닌 것 같은 선지는 ✕를 눌러 제외해요. 다시 누르면 복원돼요.</p>'}<ol class="opts">${c.opts.map((o,i)=>{
       let cls = S.sel.has(i)?'sel':'';
       if(done){ cls = c.ans.includes(i)?'right':(S.sel.has(i)?'wrong':'dim'); }
-      return `<li class="option-row ${!done&&S.excluded.has(i)?'excluded':''}"><button class="opt ${cls}" data-opt="${i}" ${done||S.excluded.has(i)?'disabled':''}><span class="bub">${i+1}</span><span>${mtx(o)}</span></button>${done?'':`<button class="exclude-btn" data-exclude="${i}" aria-pressed="${S.excluded.has(i)}" aria-label="${i+1}번 선지 ${S.excluded.has(i)?'제외 해제':'제외'}">${S.excluded.has(i)?'↺':'✕'}</button>`}</li>`;}).join('')}
-      ${done?'':`<li><button class="opt none" data-act="missing">떠올린 게 선지에 없어요</button></li>`}</ol>`;
+      return `<li class="option-row ${!done&&S.excluded.has(i)?'excluded':''}"><button class="opt ${cls}" data-opt="${i}" ${done||S.excluded.has(i)?'disabled':''}><span class="bub">${i+1}</span><span>${mtx(o)}</span></button>${done?'':`<button class="exclude-btn" data-exclude="${i}" aria-pressed="${S.excluded.has(i)}" aria-label="${i+1}번 선지 ${S.excluded.has(i)?'제외 해제':'제외'}">${S.excluded.has(i)?'↺':'✕'}</button>`}</li>`;}).join('')}</ol>`;
   }
-  if(S.phase==='think') acts = `<div class="two"><button class="btn alt" data-act="unknown">모르겠어요</button><button class="btn" data-act="open">떠올렸어요</button></div>`;
-  else if(S.phase==='choose') acts = `<p class="multi-note">정답 <b>${c.ans.length}개</b> · 모두 고른 뒤 확인을 눌러 주세요</p><button class="btn" data-act="check" ${S.sel.size?'':'disabled'}>확인 · ${S.sel.size}/${c.ans.length}</button>`;
+  if(!done) acts = `<p class="multi-note">정답 <b>${c.ans.length}개</b> · 모두 고른 뒤 확인을 눌러 주세요</p><div class="two"><button class="btn alt" data-act="unknown">모르겠어요</button><button class="btn" data-act="check" ${S.sel.size?'':'disabled'}>확인 · ${S.sel.size}/${c.ans.length}</button></div>`;
   else {
-    const cls = r.out==='ok'?'':r.out==='missing'?'mid':'bad';
-    fb = `<div class="verdict ${cls}"><h3>${r.out==='ok'?'정확히 떠올렸어요':r.out==='wrong'?'다르게 떠올렸어요':r.out==='unknown'?'모르겠어요':'떠올린 게 선지에 없었어요'}</h3>
+    const cls = r.out==='ok'?'':'bad';
+    fb = `<div class="verdict ${cls}"><h3>${r.out==='ok'?'맞았어요':r.out==='wrong'?'틀렸어요':'모르는 문제예요'}</h3>
       <p>${xpl(c.explain)}</p>${r.out!=='ok'?'<span class="algo">다음 세트에 다시 나와요.</span>':''}
       <button class="linkbtn" style="align-self:flex-start" data-act="askThis">이 문제 질문하기</button>${flLinkBtn(c)}</div>`;
     acts = `<button class="btn" data-act="next">${S.idx+1<n?'다음 문제':'결과 보기'}</button>`;
@@ -2471,7 +2469,6 @@ function vDrill(){
     <div class="meta"><span class="unit">${unitName(c.unit)}${retry?' · 다시':''}</span><span>${esc(c.tag)}</span></div>
     <p class="trigger">${mtx(c.stem)}</p>
     ${c.passage?`<div class="passage ${c.poem?'poem':''}">${psg(c.passage)}</div>`:''}
-    ${S.phase==='think'?'<p class="ask">이 문제를 보면 무엇부터 떠올려야 할까요? 머릿속으로 정한 다음 눌러요.</p>':''}
     ${opts}${fb}
   </article>
   <div class="drill-actions">${acts}</div>`;
@@ -2480,11 +2477,11 @@ function vDrill(){
 /* --- 세트 결과 --- */
 function vResult(){
   const ok = S.results.filter(r=>r.out==='ok').length;
-  const miss = S.results.filter(r=>r.out==='missing').length;
-  const stuck = S.results.length - ok - miss;
+  const wrong = S.results.filter(r=>r.out==='wrong').length;
+  const unk = S.results.length - ok - wrong;
   return `<div class="top"><span class="label">세트 결과</span><span class="combo mono">최고 콤보 <b>${S.best}</b></span></div>
-  <div class="score"><b>${ok}</b><span>/ ${S.results.length} 정확히 떠올림</span></div>
-  <p class="lede">선지에 없음 ${miss} · 막힘 ${stuck}${S.me.queue.length?` · 막힌 ${S.me.queue.length}개는 다음 세트에 다시 나와요.`:''}</p>
+  <div class="score"><b>${ok}</b><span>/ ${S.results.length} 맞힘</span></div>
+  <p class="lede">틀림 ${wrong} · 모름 ${unk}${S.me.queue.length?` · 막힌 ${S.me.queue.length}개는 다음 세트에 다시 나와요.`:''}</p>
   <div class="rows">${S.results.map(r=>{const c=CARDS.find(x=>x.id===r.id),m=MARK[r.out];return `<div class="row"><span class="mark ${m[1]}">${m[0]}</span><span class="rq">${S.retryIds.has(c.id)?'↻ ':''}${esc(c.tag)} · ${unitName(c.unit)}</span><span class="s">${m[2]}</span></div>`;}).join('')}</div>
   ${S.saveFail?'<p class="err">기록 저장이 안 됐어요. 인터넷이 연결되면 다음 세트에서 다시 저장해요.</p>':''}
   <div class="actions">
@@ -2635,7 +2632,7 @@ function startSet(){
   st.queue = st.queue.filter(id=>!set.includes(id));
   const score = c => {const r=st.cards[c.id]; return r ? (r.last==='ok'?r.ok*2:0) + r.seen*0.1 : -1;};
   pool.filter(c=>!set.includes(c.id)).sort((a,b)=>score(a)-score(b)).forEach(c=>{ if(set.length<size) set.push(c.id); });
-  S.set = set; S.idx = 0; S.phase='think'; S.sel=new Set(); S.excluded=new Set(); S.results=[]; S.combo=0; S.best=0; S.qT0=Date.now();
+  S.set = set; S.idx = 0; S.phase='choose'; S.sel=new Set(); S.excluded=new Set(); S.results=[]; S.combo=0; S.best=0; S.qT0=Date.now();
   persist(); go('drill');
 }
 function record(out){
@@ -2765,11 +2762,9 @@ function bind(){
     else if(a==='settings'){ S.tab = S.tab==='settings' ? 'home' : 'settings'; render(); window.scrollTo(0,0); }
     else if(a==='retry'){ S.picked=new Set(gradeUnits(S.me.grade, curSubj(S.me.grade)).map(u=>u.id)); startSet(); }
     else if(a==='quit') S.results.length ? go('result') : go('home');
-    else if(a==='open'){ S.phase='choose'; render(); }
     else if(a==='unknown'){ S.phase='choose'; record('unknown'); }
-    else if(a==='missing') record('missing');
     else if(a==='check'){ const ok = S.sel.size===c.ans.length && c.ans.every(i=>S.sel.has(i)); record(ok?'ok':'wrong'); }
-    else if(a==='next'){ if(S.idx+1<S.set.length){ S.idx++; S.phase='think'; S.qT0=Date.now(); S.sel=new Set(); S.excluded=new Set(); render(); window.scrollTo(0,0);} else go('result'); }
+    else if(a==='next'){ if(S.idx+1<S.set.length){ S.idx++; S.phase='choose'; S.qT0=Date.now(); S.sel=new Set(); S.excluded=new Set(); render(); window.scrollTo(0,0);} else go('result'); }
     else if(a==='adminOut'){ await API.adminLogout(); S.admin=null; loc().lastRole=null; saveLoc(); scheduleOwner=''; if(!DEMO) sched={groups:[],events:[],reads:{}}; go('entry'); }
     else if(a==='adminRefresh') openAdmin();
     else if(a==='adminBack') go('admin');
@@ -5991,14 +5986,14 @@ function vDrillForm(F, err){
     <div class="dr-step"><span class="dr-n">4</span><div><label><b>지문</b> <small class="dim">없으면 비워 두세요</small>
       <textarea data-drf="passage" rows="4" maxlength="6000" placeholder="예문·지문·시를 붙여 넣으세요">${esc(F.passage)}</textarea></label>
       <label class="check"><input type="checkbox" data-drf-poem ${F.poem?'checked':''}> 시처럼 줄을 그대로 살려 보여 주기</label></div></div>
-    <div class="dr-step"><span class="dr-n">5</span><div><b>선택지</b> <small class="dim">학생이 고를 '떠올려야 할 것'. 맞는 것은 모두 '정답'을 눌러 주세요</small>
+    <div class="dr-step"><span class="dr-n">5</span><div><b>선택지</b> <small class="dim">학생이 고를 답. 맞는 것은 모두 '정답'을 눌러 주세요</small>
       <ol class="dr-opts">${F.opts.map((o,i)=>`<li class="${o.ok?'ok':''}">
         <button type="button" class="dr-ok" data-drf-ok="${i}" aria-pressed="${o.ok}" aria-label="${i+1}번 정답 표시">${o.ok?'✓ 정답':'정답'}</button>
         <input data-drf-opt="${i}" maxlength="300" value="${esc(o.t)}" placeholder="${i+1}번 선택지" aria-label="${i+1}번 선택지">
         ${F.opts.length>2?`<button type="button" class="dr-x" data-drf-del="${i}" aria-label="${i+1}번 선택지 지우기">✕</button>`:''}</li>`).join('')}</ol>
       ${F.opts.length<8?`<button type="button" class="linkbtn" data-dr="optadd">+ 선택지 하나 더</button>`:''}${hint('opts')}</div></div>
     <div class="dr-step"><span class="dr-n">6</span><div><label><b>해설</b> <small class="dim">답을 고른 뒤 학생에게 보여 줘요 (선택)</small>
-      <textarea data-drf="explain" rows="3" maxlength="2000" placeholder="왜 그것을 떠올려야 하는지 짧게">${esc(F.explain)}</textarea></label>
+      <textarea data-drf="explain" rows="3" maxlength="2000" placeholder="왜 그 답인지 짧게">${esc(F.explain)}</textarea></label>
       <label><b>유형 이름</b> <small class="dim">목록에서 문제를 구분하는 짧은 이름 (선택)</small><input data-drf="tag" maxlength="30" value="${esc(F.tag)}" placeholder="${F.unit&&F.unit!=='__new'?`예: 음운 변동 (비워 두면 '${esc(unitName(F.unit))}')`:'예: 음운 변동 (비워 두면 단원 이름)'}"></label></div></div>
     <p class="note">수식은 $x^2$처럼 $로 감싸면 보기 좋게 나와요.</p>
     <details class="dr-preview" ${S.dr.prev?'open':''}><summary>학생 화면 미리 보기</summary>
