@@ -1641,7 +1641,21 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 #plan{position:fixed;inset:0;z-index:900;background:var(--paper)}
 #plan iframe{display:block;width:100%;height:100%;border:0}
 #plan p{margin:0;padding:24px;color:var(--ink)}
-.passage .fig{display:block;box-sizing:border-box;max-width:100%;max-height:360px;margin:10px auto;padding:10px;background:#fff;border-radius:10px}
+/* 드릴 읽기: 상황 설명 · 그림 · 보기 · 단서를 간격과 색으로 나눈다 */
+.passage{font-size:16.5px;line-height:1.75;letter-spacing:-.003em}
+.passage .fig{display:block;box-sizing:border-box;max-width:100%;max-height:360px;margin:4px auto;padding:12px;background:#fff;border-radius:10px}
+.pblk{display:flex;flex-direction:column;gap:12px;white-space:normal}
+.pli{display:grid;grid-template-columns:auto 1fr;gap:8px}
+.pli b{font-weight:700;color:var(--muted)}
+.pbox{display:flex;flex-direction:column;gap:10px;border:1px solid var(--rule);border-radius:10px;background:var(--paper);padding:14px}
+.pbox-h{font-size:13px;font-weight:700;line-height:1.4;color:var(--muted)}
+.pcond{font-size:14.5px;line-height:1.6;color:var(--muted)}
+.verdict .xl{display:block}.verdict .xl+.xl{margin-top:8px}
+.verdict .xa{font-weight:700}
+.verdict .xs{font-size:13px;color:var(--muted)}
+#app[data-screen="drill"] .trigger{font-size:20px;font-weight:700;line-height:1.5}
+#app[data-screen="drill"] .opt{font-size:16px;font-weight:500;line-height:1.65}
+#app[data-screen="drill"] .verdict p{font-size:16px;line-height:1.7}
 .td-h .linkbtn{margin-left:auto}
 .td-wk{margin:0 0 2px;font-size:14px;font-weight:700}
 .td-wk:not(:first-of-type){margin-top:14px}
@@ -1822,7 +1836,27 @@ function mtx(s){
   return out+tx(s.slice(last));
 }
 // 드릴 지문: [그림: phys/1-07.png]을 figs 폴더의 그림으로 바꾼다
-const psg = s => mtx(s).replace(/\n*\[그림: ?((?:[\w-]+\/)*[\w-]+\.(?:png|svg))\]\n*/g, '<img class="fig" src="figs/$1" alt="문제 그림">');
+const FIG_RE=/^\[그림: ?((?:[\w-]+\/)*[\w-]+\.(?:png|svg))\]$/;
+// 그림이나 'ㄱ. ㄴ.' 보기, '(가) (나)' 순서가 있는 지문은 덩어리로 나눠 그린다. 국어 지문·시처럼 없는 것은 예전처럼 줄 그대로 둔다
+function psg(s){
+  s=String(s??'');
+  if(s.includes('$$')||!/^(\[그림: ?|[ㄱ-ㅎ]\. |\([가-하]\) )/m.test(s)) return mtx(s);
+  const L=s.replace(/^\([가-하]\) .*$/gm, l=>l.replace(/\. (?=\([가-하]\) )/g,'.\n'))
+    .replace(/\. (?=그림 \([가-하]\)|표는 |그래프는 )/g,'.\n').split('\n').map(l=>l.trim()).filter(Boolean);
+  let out='', box=false; const shut=()=>{ if(box){ out+='</div>'; box=false; } };
+  L.forEach((l,i)=>{
+    const f=l.match(FIG_RE), m=l.match(/^([ㄱ-ㅎ]\.|\([가-하]\)) (.*)$/);
+    if(f){ shut(); out+=`<img class="fig" src="figs/${f[1]}" alt="문제 그림">`; }
+    else if(/^[〈<]\s*보기\s*[〉>]$/.test(l)&&/^[ㄱ-ㅎ]\. /.test(L[i+1]||'')){ shut(); box=true; out+='<div class="pbox"><b class="pbox-h">보기</b>'; }
+    else if(m){ if(m[1][0]==='(') shut(); out+=`<div class="pli"><b>${m[1]}</b><span>${mtx(m[2])}</span></div>`; }
+    else { shut(); out+=`<div class="${/^\(단,/.test(l)?'pcond':'ppar'}">${mtx(l)}</div>`; }
+  });
+  shut(); return `<div class="pblk">${out}</div>`;
+}
+// 해설: '정답 ③ — '과 (ㄱ ○)(ㄴ ×) 설명, 끝의 출처를 줄로 나눈다
+const xpl = s => String(s??'').replace(/^(정답 [①-⑩](?:, [①-⑩])*) — /,'$1\n').replace(/([○×]\)\.) (?=\S)/g,'$1\n')
+  .replace(/ (\([^()]*(?:수능|평가원|학력평가|교육청)[^()]*\))$/,'\n$1').split('\n')
+  .map(l=>`<span class="xl${/^정답 [①-⑩, ]+$/.test(l)?' xa':/^\([^()]*(?:수능|평가원|학력평가|교육청)[^()]*\)$/.test(l)?' xs':''}">${mtx(l)}</span>`).join('');
 window.mathReady=()=>{ try{ if(typeof render==='function'&&app?.innerHTML&&/\$/.test(app.textContent)) render(); }catch(e){} };
 const unitName = id => unitInfo(id).name;
 const MARK = {ok:['O','o','맞힘'], wrong:['X','x','틀림'], unknown:['?','x','모름'], missing:['△','m','선지에 없음']};
@@ -2426,7 +2460,7 @@ function vDrill(){
   else {
     const cls = r.out==='ok'?'':r.out==='missing'?'mid':'bad';
     fb = `<div class="verdict ${cls}"><h3>${r.out==='ok'?'정확히 떠올렸어요':r.out==='wrong'?'다르게 떠올렸어요':r.out==='unknown'?'모르겠어요':'떠올린 게 선지에 없었어요'}</h3>
-      <p>${mtx(c.explain)}</p>${r.out!=='ok'?'<span class="algo">다음 세트에 다시 나와요.</span>':''}
+      <p>${xpl(c.explain)}</p>${r.out!=='ok'?'<span class="algo">다음 세트에 다시 나와요.</span>':''}
       <button class="linkbtn" style="align-self:flex-start" data-act="askThis">이 문제 질문하기</button>${flLinkBtn(c)}</div>`;
     acts = `<button class="btn" data-act="next">${S.idx+1<n?'다음 문제':'결과 보기'}</button>`;
   }
@@ -5941,7 +5975,7 @@ function drillPreview(F){
       <p class="trigger">${F.stem.trim()?mtx(F.stem):'<span class="dim">(문제를 쓰면 여기에 나와요)</span>'}</p>
       ${F.passage.trim()?`<div class="passage ${F.poem?'poem':''}">${psg(F.passage)}</div>`:''}
       <ul class="opts">${prevOpts.map((o,i)=>`<li class="option-row"><div class="opt ${o.ok?'right':''}"><span class="bub">${i+1}</span><span>${mtx(o.t)}</span></div></li>`).join('')}</ul>
-      ${F.explain.trim()?`<div class="verdict"><h3>해설</h3><p>${mtx(F.explain)}</p></div>`:''}</article>`;
+      ${F.explain.trim()?`<div class="verdict"><h3>해설</h3><p>${xpl(F.explain)}</p></div>`:''}</article>`;
 }
 function vDrillForm(F, err){
   const E=err||{}, hint=k=>E[k]?`<p class="err dr-e">${esc(E[k])}</p>`:'';
