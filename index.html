@@ -5569,7 +5569,7 @@ function ttStudentSection(){
 const vScheduleBeforeTT = vSchedule;
 vSchedule = () => mlSection() + ttStudentSection() + vScheduleBeforeTT();
 
-/* --- 학생 화면: 선생님이 '내 일정'에서 연결해 준 내 보충 --- */
+/* --- 학생 화면: 선생님이 '내 일정'에서 연결해 준 내 수업(정규·보충) --- */
 let ML={owner:'', status:'idle', list:[]};
 async function mlLoad(){
   const owner=S.me.id; ML={owner, status:'loading', list:ML.owner===owner?ML.list:[]};
@@ -5580,15 +5580,15 @@ async function mlLoad(){
 const mlDay = (a,b) => Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
 const mlHas = (v,k) => v.r===true ? k>=v.d && (!v.u||k<=v.u) && !(v.x||[]).includes(k) && mlDay(v.d,k)%7===0 : v.d===k;
 const mlHm = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const mlOn = k => (ML.owner===S.me?.id?ML.list:[]).filter(v=>mlHas(v,k)).map(v=>({d:k, start:mlHm(v.t), end:mlHm(v.t+v.len), s:v.s||'', w:v.w||'', p:v.p||''}));
-const mlText = l => `<b><span class="kind">보충</span>${esc(l.s||'수업')}${l.w||l.p?`<span class="sub">${esc([l.w,l.p].filter(Boolean).join(' · '))}</span>`:''}</b>`;
-function mlSection(){ // 매주 하는 보충은 앞으로 2주, 하루짜리는 앞으로 잡힌 것 전부
+const mlOn = k => (ML.owner===S.me?.id?ML.list:[]).filter(v=>mlHas(v,k)).map(v=>({d:k, k:v.k, start:mlHm(v.t), end:mlHm(v.t+v.len), s:v.s||'', w:v.w||'', p:v.p||''}));
+const mlText = l => `<b><span class="kind">${l.k===1?'정규':'보충'}</span>${esc(l.s||'수업')}${l.w||l.p?`<span class="sub">${esc([l.w,l.p].filter(Boolean).join(' · '))}</span>`:''}</b>`;
+function mlSection(){ // 매주 하는 수업은 앞으로 2주, 하루짜리는 앞으로 잡힌 것 전부
   if(ML.owner!==S.me?.id||!ML.list.length) return '';
   const now=new Date(), today=ymdOf(now), keys=new Set(ML.list.filter(v=>v.r!==true&&v.d>=today).map(v=>v.d));
   for(let i=0;i<14;i++) keys.add(ymdOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()+i)));
   const list=[...keys].sort().flatMap(k=>mlOn(k).sort((a,b)=>a.start.localeCompare(b.start))).slice(0,30); if(!list.length) return '';
   const day=k=>{ const d=new Date(k+'T00:00:00'); return k===today?'오늘':`${d.getMonth()+1}/${d.getDate()} ${WEEK[(d.getDay()+6)%7]}`; };
-  return `<section class="td-sec"><h3 class="td-h">내 보충</h3><ol class="td-lessons by-day">${list.map(l=>`<li><span class="td-time">${day(l.d)}<small>${l.start}~${l.end}</small></span>${mlText(l)}</li>`).join('')}</ol></section>`;
+  return `<section class="td-sec"><h3 class="td-h">내 수업</h3><ol class="td-lessons by-day">${list.map(l=>`<li><span class="td-time">${day(l.d)}<small>${l.start}~${l.end}</small></span>${mlText(l)}</li>`).join('')}</ol></section>`;
 }
 document.addEventListener('visibilitychange', ()=>{ if(!DEMO && document.visibilityState==='visible' && S.screen==='home' && S.me && !PV && ML.status==='ready') mlLoad(); });
 
@@ -6584,10 +6584,10 @@ const PV_RPC={
     const cls=pv.cls, t=await sb.from('timetables').select('*').eq('academy_id',AID()); if(t.error) return {error:t.error};
     return {data:{class:pv.names[cls]||null, school:null, grade:pv.grade, timetables:t.data.filter(x=>x.cells?.[cls]).map(x=>({...x, cell:x.cells[cls]}))}};
   },
-  async my_lessons_student(pv){ // 내가 이 학년 학생에게 연결한 보충
-    const ids=[...pvMates(pv.grade)]; if(!ids.length) return {data:[]};
-    const r=await sb.from('my_blocks').select('id,v').in('v->>sid',ids); if(r.error) return {error:r.error};
-    return {data:r.data.filter(b=>b.v.k!==1).map(b=>({id:b.id, s:b.v.s, w:b.v.w, p:b.v.p, d:b.v.d, t:b.v.t, len:b.v.len, r:b.v.r, u:b.v.u, x:b.v.x}))};
+  async my_lessons_student(pv){ // 내가 이 학년 학생에게 연결한 수업
+    const ids=pvMates(pv.grade), mine=[]; if(!ids.size) return {data:[]};
+    for(let i=0;;i+=1000){ const r=await sb.from('my_blocks').select('id,v').order('id').range(i,i+999); if(r.error) return {error:r.error}; mine.push(...r.data); if(r.data.length<1000) break; }
+    return {data:mine.filter(b=>String((b.v.k===1?b.v.sids:b.v.sid)||'').split(',').some(x=>ids.has(x))).map(b=>({id:b.id, k:b.v.k, s:b.v.s, w:b.v.w, p:b.v.p, d:b.v.d, t:b.v.t, len:b.v.len, r:b.v.r, u:b.v.u, x:b.v.x}))};
   },
   async qna_list(){
     const st=new Map(S.admin.students.map(s=>[s.id,s])), cd=new Map(S.admin.cards.map(c=>[c.id,c]));

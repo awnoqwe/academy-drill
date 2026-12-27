@@ -126,6 +126,15 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border
   #dlg{width:720px}#ed{grid-template-columns:repeat(4,minmax(0,1fr))}
   #lk,#ed label:has(#fw),#ed label:has(#fm),#lk[hidden]+label,#lk[hidden]+label+label,#ed:has(#fr:checked) label:has(#fd),#ed:has(#fr:checked) .tick{grid-column:span 2}
 }
+#ls{border:1px solid var(--rule-strong);border-radius:10px;background:var(--bg);padding:0 12px}
+#ls summary{gap:8px}#ls summary::before{margin:0}#lc{font-weight:500;color:var(--soft)}#ls p{margin:0 0 8px}
+#lg{max-height:230px;overflow:auto;padding-bottom:12px}
+#lg div{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#lg button{flex-basis:100%;min-height:36px;padding:0;text-align:left;font-size:14px;color:var(--omr)}
+#lg label{display:flex;align-items:center;min-height:38px;padding:0 13px;border:1px solid var(--rule-strong);border-radius:999px;font-size:15px;font-weight:500;cursor:pointer}
+#lg label:has(:checked){background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#lg label:focus-within{outline:3px solid var(--cta);outline-offset:1px}
+#lg input{position:absolute;opacity:0;width:1px;min-height:0}
 .b.lnk strong::after{content:" ✓";font-weight:700;color:var(--bar)}
 .b.lost strong::after{content:" !";color:var(--red)}
 </style>
@@ -148,6 +157,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border
   <label class="w" id="lk">아페라 학생 <span class="sub">연결하면 이 학생 화면에 보충이 나와요</span><select id="fk"></select></label>
   <label><span id="who">이름</span><input id="fn" required maxlength="40"></label>
   <label>과목<input id="fs" maxlength="40" list="subs"></label><datalist id="subs"></datalist>
+  <details class="w" id="ls"><summary>아페라 학생 <span id="lc"></span></summary><p class="sub">고른 학생 화면에 이 수업이 나와요. 학년 이름을 누르면 그 학년 전체를 골라요.</p><div id="lg"></div></details>
   <label>날짜<input id="fd" type="date" required></label>
   <label class="tick"><input type="checkbox" id="fr">매주 반복</label>
   <div class="w" id="days" role="group" aria-label="반복 요일과 시간"></div>
@@ -196,9 +206,11 @@ let hide;const say=t=>{$('msg').textContent=t;clearTimeout(hide);if(ready&&!$('m
 /* 저장된 값은 형식을 확인하고 쓴다 */
 const day=/^\d{4}-\d\d-\d\d$/,clean=x=>{const l=clamp(Number(x.len)||60,10,480),d=/^\d{4}-\d\d-\d\d$/.test(x.d)?x.d:'';
   return{n:String(x.n??''),s:String(x.s??''),m:String(x.m??''),c:clamp(Number(x.c)|0,0,N-1),d,t:clamp(Number(x.t)||H0,H0,H1-l),len:l,k:x.k===1?1:0,r:x.r===true,g:x.r===true?String(x.g??''):'',u:day.test(x.u)?x.u:'',x:Array.isArray(x.x)?x.x.filter(y=>day.test(y)):[],
-    w:String(x.w??'').slice(0,40),p:String(x.p??'').slice(0,200),sid:x.k!==1&&/^[0-9a-f-]{36}$/.test(x.sid)?x.sid:''}};
+    w:String(x.w??'').slice(0,40),p:String(x.p??'').slice(0,200),sid:x.k!==1&&/^[0-9a-f-]{36}$/.test(x.sid)?x.sid:'',
+    /* 정규 수업을 듣는 학생들: 쉼표로 이어 쓴다 */
+    sids:x.k===1?[...new Set(String(x.sids??'').split(',').filter(i=>/^[0-9a-f-]{36}$/.test(i)))].sort().slice(0,300).join(','):''}};
 /* 아페라 학생과의 연결: ok(학생 화면에 보임) · lost(그 학생이 지워졌거나 합쳐짐) */
-const kid=id=>db?.kids().find(s=>s.id===id),tie=v=>!v.sid?'':kid(v.sid)||!db?.kidsReady()?'ok':'lost';
+const kid=id=>db?.kids().find(s=>s.id===id),ties=v=>(v.sid||v.sids||'').split(',').filter(Boolean),tie=v=>!ties(v).length?'':!db?.kidsReady()||ties(v).every(kid)?'ok':'lost';
 const TIE={ok:' · 학생 화면에 보여요',lost:' · 연결된 학생을 찾을 수 없어요. 다시 골라 주세요'};
 /* 반복 일정은 문서 하나이고, 화면에는 "id@날짜"로 펼쳐 보인다. x는 건너뛰는 날짜, u는 마지막 날짜 */
 const KN=['보충','정규'],shown=[true,true,true];let kind=0;
@@ -384,7 +396,7 @@ function act(k){
   const A=picks();shut();if(!A.length)return;
   if(k==='on'){const B=A.filter(x=>!x[1].r);put(B.map(([o,v])=>[o,{...v,r:true,u:'',x:[]}]),false);say(`${B.length}개를 매주 반복으로 바꿨어요.`)}
   if(k==='off'){const B=A.filter(x=>x[1].r);put(B.map(([o,v])=>[o,{...v,r:false,u:'',x:[]}]),true);say(`${B.length}개의 반복을 껐어요. 이번 주 일정은 남고 다음 주부터 사라져요.`)}
-  if(k==='k1'||k==='k0'){const n=+k[1];saveAll(A.filter(x=>x[1].k!==n).map(([o,v])=>[o,{...v,k:n,...(n?{sid:'',p:''}:{})}]))}
+  if(k==='k1'||k==='k0'){const n=+k[1];saveAll(A.filter(x=>x[1].k!==n).map(([o,v])=>[o,{...v,k:n,sid:'',sids:'',p:''}]))}
   if(k==='grp'){for(const[o,v]of A)for(const[q]of Object.values(siblings(o,v)))if(get(q))sel.add(q);mark();say(`${sel.size}개 선택했어요.`)}
   if(k==='edit'){const o=A[0][0];clear();open(o)}
   if(k==='del')saveAll(A.map(([o])=>[o,null]),()=>say('삭제했어요. 되돌리기로 복구할 수 있어요.'));
@@ -470,7 +482,7 @@ for(const p of[main,...W7.map(row)]){const[s,e,l]=p;
 let was=false,repSet=false,lastW=0,src=0;
 const copy7=(a,b)=>{const q=read(a);setTime(b,isNaN(q.t)?1080:q.t,q.len>0?q.len:60)};
 function rep(){
-  $('who').textContent=$('k1').checked?'학원':'이름';$('lk').hidden=$('k1').checked;look();
+  $('who').textContent=$('k1').checked?'학원':'이름';$('lk').hidden=$('k1').checked;$('ls').hidden=!$('k1').checked;look();
   const r=$('fr').checked,w=$('fd').value?dow($('fd').value):lastW;let c=picked7();
   if(r&&!was&&!c.length){$('dc'+w).checked=true;copy7(main,row(w))}
   if(!r&&was&&c.length)copy7(row(c.includes(w)?w:c[0]),main);
@@ -495,12 +507,26 @@ function kids(sid){
   if(sid&&!kid(sid))sel.append(opt(sid,'연결된 학생(목록에 없음)'));
   sel.value=sid||'';
 }
+/* 정규 수업: 여러 명을 고른다. 이 학원 이름과 맞는 학원을 먼저 보여 준다 */
+const picks7=()=>[...$('lg').querySelectorAll('input:checked')].map(x=>x.value);
+function crowd(sids,n){
+  const has=new Set(sids.split(',').filter(Boolean)),g=new Map;
+  for(const s of[...db.kids()].sort((a,b)=>(n&&b.academy.startsWith(n))-(n&&a.academy.startsWith(n)))){const k=s.academy+' '+s.grade;if(!g.has(k))g.set(k,[]);g.get(k).push(s)}
+  const lost=[...has].filter(i=>!kid(i));if(lost.length)g.set('목록에 없는 학생',lost.map(id=>({id,nick:'알 수 없음'})));
+  $('lg').replaceChildren(...[...g].map(([k,L])=>{const d=document.createElement('div'),b=document.createElement('button');b.type='button';b.textContent=k+' 전체';
+    b.onclick=()=>{const c=[...d.querySelectorAll('input')],on=!c.every(x=>x.checked);c.forEach(x=>x.checked=on);look()};
+    d.append(b,...L.map(s=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=s.id;c.checked=has.has(s.id);l.append(c,s.nick);return l}));return d}));
+  if(!g.size)$('lg').textContent=db.kidsReady()?'승인된 학생이 없어요.':'학생 목록을 불러오지 못했어요.';
+  $('ls').open=false;
+}
 /* 학생에게 보이는 모습 */
 function look(){
-  const on=!$('k1').checked&&!!$('fk').value,r=$('fr').checked,L=r?picked7().map(i=>D[i]+' '+$('dt'+i).value+'–'+$('de'+i).value):[$('ft').value+'–'+$('fe').value],d=$('fd').value;
+  const reg=$('k1').checked,m=picks7();
+  $('lc').textContent=m.length?m.length+'명 · '+m.slice(0,3).map(i=>kid(i)?.nick||'알 수 없음').join(', ')+(m.length>3?' 외':''):'고르지 않음';
+  const on=reg?m.length>0:!!$('fk').value,r=$('fr').checked,L=r?picked7().map(i=>D[i]+' '+$('dt'+i).value+'–'+$('de'+i).value):[$('ft').value+'–'+$('fe').value],d=$('fd').value;
   $('lp').hidden=!on;$('see').hidden=!on;if(!on)return;
   const b=document.createElement('b');b.textContent='학생 화면에 이렇게 보여요';
-  const a=[($('fs').value.trim()+' 보충').trim(),(r?'매주 ':d?`${+d.slice(5,7)}월 ${+d.slice(8)}일 ${D[dow(d)]} `:'')+L.join(', '),$('fw').value.trim(),$('fp').value.trim()].filter(Boolean);
+  const a=[($('fs').value.trim()+(reg?' 수업':' 보충')).trim(),(r?'매주 ':d?`${+d.slice(5,7)}월 ${+d.slice(8)}일 ${D[dow(d)]} `:'')+L.join(', '),$('fw').value.trim(),$('fp').value.trim()].filter(Boolean);
   $('see').replaceChildren(b,a.join(' · '));
 }
 $('ed').addEventListener('input',look);$('ed').addEventListener('change',look);
@@ -520,13 +546,13 @@ function siblings(o,v){
   return m;
 }
 function open(id,v=get(id)){
-  if(!v)return;const fill=x=>({k:kind,r:!id&&kind===1,u:'',x:[],g:'',w:'',p:'',sid:'',...x});v=fill(v);
+  if(!v)return;const fill=x=>({k:kind,r:!id&&kind===1,u:'',x:[],g:'',w:'',p:'',sid:'',sids:'',...x});v=fill(v);
   const o=fill(id&&get(id)||v),sib=id?siblings(id,o):{};
   ed={id,v:o,sib};picked=false;repSet=false;src=dow(v.d);
   $('dt').textContent=id?'일정 수정':'새 일정';$('k'+v.k).checked=true;$('fr').checked=v.r;$('fu').value=v.u;$('del').hidden=$('dup').hidden=!id;
   $('del').textContent=Object.keys(sib).length>1?D[dow(o.d)]+'요일만 삭제':'삭제';
   $('fn').value=v.n;$('fs').value=v.s;$('fm').value=v.m;$('fw').value=v.w;$('fp').value=v.p;$('fd').value=v.d;setTime(main,v.t,v.len);lensOn();
-  tied=!!v.sid;kids(v.sid);before=kid(v.sid)?.nick||'';hints('subs','s',['국어','영어','수학','과학','물리','사회']);hints('places','w');
+  tied=!!v.sid;kids(v.sid);crowd(v.sids,v.n);before=kid(v.sid)?.nick||'';hints('subs','s',['국어','영어','수학','과학','물리','사회']);hints('places','w');
   for(const i of W7)$('dc'+i).checked=false;
   if(v.r){const L=v.days||(id?Object.entries(sib).map(([i,[,w]])=>({i:+i,t:w.t,len:w.len})):[]);
     for(const x of L){$('dc'+x.i).checked=true;setTime(row(x.i),x.t,x.len)}}
@@ -545,7 +571,7 @@ function swatch(){const n=$('fn').value.trim(),m=colours(),own=colour(n);
 $('fn').addEventListener('input',swatch);
 const form=()=>{const r=$('fr').checked,days=r?picked7().map(i=>({i,...read(row(i))})):[],w=$('fd').value?dow($('fd').value):lastW;
   const q=r?days.find(x=>x.i===w)||days[0]||{t:1080,len:60}:read(main);
-  return{n:$('fn').value.trim(),s:$('fs').value.trim(),m:$('fm').value.trim(),w:$('fw').value.trim(),sid:$('k1').checked?'':$('fk').value,p:$('k1').checked||!$('fk').value?'':$('fp').value.trim(),d:$('fd').value,t:q.t,len:q.len,k:$('k1').checked?1:0,r,u:r?$('fu').value:'',x:ed.v.x||[],g:ed.v.g||'',days,c:Number(document.querySelector('#sw :checked').value)}};
+  return{n:$('fn').value.trim(),s:$('fs').value.trim(),m:$('fm').value.trim(),w:$('fw').value.trim(),sid:$('k1').checked?'':$('fk').value,sids:$('k1').checked?picks7().sort().join(','):'',p:($('k1').checked?picks7().length:$('fk').value)?$('fp').value.trim():'',d:$('fd').value,t:q.t,len:q.len,k:$('k1').checked?1:0,r,u:r?$('fu').value:'',x:ed.v.x||[],g:ed.v.g||'',days,c:Number(document.querySelector('#sw :checked').value)}};
 $('ed').addEventListener('submit',e=>{e.preventDefault();const v=form();if(!v.n){$('fn').value='';$('fn').reportValidity();return}
   kind=v.k;const{id,v:o,sib}=ed,T=v.days,done=()=>$('dlg').close(),mon=monday(at(v.d)),on7=i=>ds(plus(mon,i));
   const g=v.r?(o.r&&o.g)||(T.length>1?newId():''):'',each=x=>({...v,d:on7(x.i),t:x.t,len:x.len,g});
@@ -554,15 +580,18 @@ $('ed').addEventListener('submit',e=>{e.preventDefault();const v=form();if(!v.n)
   else if(!o.r){const f=T.find(x=>x.i===dow(v.d))||T[0];P=v.r?T.map(x=>[x===f?id:newId(),each(x)]):[[id,v]]}
   else{
     /* 바꾼 항목만 다른 요일에도 적용한다 */
-    const ch={};for(const f of['n','s','m','c','k','u','w','p','sid'])if(v[f]!==o[f])ch[f]=v[f];
+    const ch={};for(const f of['n','s','m','c','k','u','w','p','sid','sids'])if(v[f]!==o[f])ch[f]=v[f];
     const I=Object.keys(sib).map(Number),nv=(w,x)=>({...w,...ch,d:on7(x.i),t:x.t,len:x.len,g});
     if(!v.r)P=I.map(i=>{const[q,w]=sib[i];return[q,{...w,...ch,...(q===id?{d:v.d,t:v.t,len:v.len}:{}),r:false,g:''}]});
     else if(I.length===1&&T.length===1)P=[[id,nv(o,T[0])]];
     else P=[...T.map(x=>sib[x.i]?[sib[x.i][0],nv(sib[x.i][1],x)]:[newId(),nv({...o,x:[]},x),true]),...I.filter(i=>!T.some(x=>x.i===i)).map(i=>[sib[i][0],null])];
     const old={};for(const i of I)old[sib[i][0]]=sib[i][1];
     P=P.flatMap(([q,n,f])=>{const w=old[q];if(!n||!w)return[[q,n,f]];
-      if(['n','s','m','c','k','u','w','p','sid','d','t','len','r'].some(z=>n[z]!==w[z]))return[[q,n]];return n.g!==w.g?[[q,n,'g']]:[]});
+      if(['n','s','m','c','k','u','w','p','sid','sids','d','t','len','r'].some(z=>n[z]!==w[z]))return[[q,n]];return n.g!==w.g?[[q,n,'g']]:[]});
     if(!P.length)return done();
+    /* 학생 연결만 바꿨으면 "이번 주만"을 묻지 않고 반복 전체에 적용한다 */
+    if(P.every(([q,n,f])=>n&&!f&&old[q]&&['n','s','m','c','k','u','w','p','d','t','len','r'].every(z=>n[z]===old[q][z]))){
+      change(P.map(([q,n])=>{const b=q.split('@')[0];return[b,{...items.get(b),sid:n.sid,sids:n.sids}]}));return done()}
   }
   saveAll(P,done)});
 $('del').onclick=()=>{save(ed.id,null,()=>{$('dlg').close();say('삭제했어요. 되돌리기로 복구할 수 있어요.')})};
@@ -652,7 +681,7 @@ function readBring(){
 }
 function count(){const n=chosen().length;$('bmsg').textContent=`일정 ${n}개를 가져와요.`+($('bnames').children.length?' 아페라 수업과 겹치는 학원은 체크를 풀어 주세요.':'');$('bgo').disabled=!n}
 $('btxt').addEventListener('input',readBring);
-$('bgo').onclick=async()=>{const L=chosen().map(([i,v])=>{const o=items.get(i);return[i,o?.sid&&!v.sid?{...v,sid:v.k?'':o.sid,w:o.w,p:o.p}:v]});$('bgo').disabled=true;$('bmsg').textContent='가져오는 중…';
+$('bgo').onclick=async()=>{const L=chosen().map(([i,v])=>{const o=items.get(i);return[i,o&&tie(o)&&!tie(v)&&o.k===v.k?{...v,sid:o.sid,sids:o.sids,w:o.w,p:o.p}:v]});$('bgo').disabled=true;$('bmsg').textContent='가져오는 중…';
   try{await db.many(L);writes++;for(const[i,v]of L)items.set(i,v);undo=[];change([],false);$('bask').close();say(`일정 ${L.length}개를 가져왔어요.`)}
   catch{$('bmsg').textContent='가져오지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.';$('bgo').disabled=false}};
 
