@@ -613,6 +613,12 @@ body{background:var(--paper)}
 .study-sec .lg{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px}
 .fast-warn{margin:0;border-left:3px solid var(--bad);padding:4px 0 4px 12px;font-size:14px;color:var(--ink)}
 .fast-warn b,.study-sec p b{color:var(--bad)}
+.ev-run{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:12px 0;font:inherit;color:var(--ink);cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+.ev-run b{font-weight:700}.ev-run small{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.ev-cards{margin:0;padding:8px 0 12px;list-style:none;font-size:14px}
+.ev-cards li{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.ev-cards span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-cards span:last-child{flex:none;color:var(--muted)}
 .qz-h{font:900 22px/1.3 var(--f-serif);margin:8px 0}
 .qz-h small{font:500 13px var(--f-body);color:var(--muted);margin-left:8px}
 .qz-list{padding-left:22px;display:flex;flex-direction:column;gap:16px}
@@ -2870,7 +2876,7 @@ function bind(){
   app.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{S.size=+b.dataset.size; render();});
   app.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{const i=+b.dataset.opt; S.sel.has(i)?S.sel.delete(i):S.sel.add(i); render();});
   app.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{S.gradeFilter=b.dataset.grade; render();});
-  app.querySelectorAll('[data-stu]').forEach(b=>b.onclick=()=>{ if(S.pick){ const id=b.dataset.stu; S.pick.has(id)?S.pick.delete(id):S.pick.add(id); S.pickAsk=false; return render(); } S.view=b.dataset.stu; actLoad(S.view); S.ft=null; S.gsel=null; go('adminStudent');});
+  app.querySelectorAll('[data-stu]').forEach(b=>b.onclick=()=>{ if(S.pick){ const id=b.dataset.stu; S.pick.has(id)?S.pick.delete(id):S.pick.add(id); S.pickAsk=false; return render(); } S.view=b.dataset.stu; actLoad(S.view); S.ft=null; S.ev=null; S.gsel=null; go('adminStudent');});
   app.querySelectorAll('[data-act]').forEach(b=>b.onclick=async ()=>{
     const a = b.dataset.act, c = CARDS.find(x=>x.id===S.set[S.idx]);
     if(a==='toAdmin'||a==='toOwner'){ S.wantOwner = a==='toOwner'; loc().lastRole = S.wantOwner?'owner':'teacher'; saveLoc(); if(S.admin){ S.ownerMode = S.wantOwner && isOwner(); go('admin'); } else if(await API.adminSession()) openAdmin(); else go('adminLogin'); }
@@ -4077,7 +4083,7 @@ document.addEventListener('keydown', e=>{
 const bindBeforeFlashReset = bindFlash;
 bindFlash = function(){
   bindBeforeFlashReset();
-  app.querySelectorAll('[data-act=adminRefresh]').forEach(b=>b.addEventListener('click',()=>{ S.fa=null; }));
+  app.querySelectorAll('[data-act=adminRefresh]').forEach(b=>b.addEventListener('click',()=>{ S.fa=null; S.ev=null; }));
   app.querySelectorAll('[data-act=logout]').forEach(b=>b.addEventListener('click',()=>{ FC.owner=''; FC.status='idle'; }));
 };
 
@@ -4194,7 +4200,7 @@ function taStudentSection(s){
   return `<section style="display:flex;flex-direction:column;gap:8px"><div class="ask-meta"><span class="label">숙제</span><button class="btn sm" data-hwfor="${esc(s.id)}">이 학생에게 숙제 내기</button></div>
     <div class="rows">${mine.map(({r,h})=>`<div class="row"><span class="mark ${r.done_at?'o':hwDday(h.due)<0?'x':'m'}">${r.done_at?'O':hwDday(h.due)<0?'X':'·'}</span><span class="rq">${esc(h.title)}</span><span class="s">${r.done_at?'완료 '+fmtDate(r.done_at):hwWhen(h.due)}</span></div>`).join('')||'<p class="lede" style="padding:12px 0">받은 숙제가 없어요.</p>'}</div></section>
   <form id="noteForm" class="schedule-form" data-sid="${esc(s.id)}"><span class="label">선생님 메모 · 학생에게는 안 보여요</span>
-    <textarea id="noteBody" name="body" rows="4" maxlength="5000" placeholder="상담 내용, 약한 부분, 다음에 챙길 것">${esc(A.notes[s.id]||'')}</textarea>
+    <textarea id="noteBody" name="body" rows="4" maxlength="5000" placeholder="상담 내용, 약한 부분, 다음에 챙길 것">${esc(S.noteDraft?.sid===s.id?S.noteDraft.body:A.notes[s.id]||'')}</textarea>
     <div class="schedule-btns"><button class="btn sm alt" type="submit">메모 저장</button>${A.noteMsg?`<span class="selnote" role="status">${esc(A.noteMsg)}</span>`:''}</div></form>`;
 }
 const vAdminStudentBeforeTa = vAdminStudent;
@@ -4246,7 +4252,7 @@ function bindTa(){
   }
   const nf=document.getElementById('noteForm');
   if(nf) nf.onsubmit=async e=>{ e.preventDefault(); const sid=nf.dataset.sid, body=nf.elements.namedItem('body').value; const btn=nf.querySelector('[type=submit]'); btn.disabled=true;
-    try{ await API.noteSave(sid, body); A.notes[sid]=body; A.noteMsg='저장했어요.'; }catch(err){ A.noteMsg='저장하지 못했어요. 다시 눌러 주세요.'; }
+    try{ await API.noteSave(sid, body); A.notes[sid]=body; if(S.noteDraft?.sid===sid&&S.noteDraft.body.trim()===body.trim()) S.noteDraft=null; A.noteMsg='저장했어요.'; }catch(err){ A.noteMsg='저장하지 못했어요. 다시 눌러 주세요.'; }
     render(); };
 }
 
@@ -6325,22 +6331,24 @@ Object.assign(API, {
     const {data,error}=await sb.from('flash_states').select('card_id,queue,ivl').eq('student_id',sid); if(error) throw error; return data;
   },
   async noteAppend(sid, line){
-    if(DEMO){ const db=demoDB(); db.notes ||= {}; db.notes[sid]=[db.notes[sid],line].filter(Boolean).join('\n'); saveLoc(); return; }
-    const {data}=await sb.from('drill_student_notes').select('body').eq('student_id',sid).maybeSingle();
-    await API.noteSave(sid, [data?.body,line].filter(Boolean).join('\n').slice(-5000));
+    // 화면의 메모 칸에도 바로 넣는다. 안 그러면 다음에 메모를 저장할 때 옛 내용이 이 줄을 덮어쓴다
+    const shown=body=>{ if(S.ta?.notes) S.ta.notes[sid]=body; if(S.noteDraft?.sid===sid) S.noteDraft.body=[S.noteDraft.body,line].filter(Boolean).join('\n'); };
+    if(DEMO){ const db=demoDB(); db.notes ||= {}; shown(db.notes[sid]=[db.notes[sid],line].filter(Boolean).join('\n')); saveLoc(); return; }
+    const {data,error}=await sb.from('drill_student_notes').select('body').eq('student_id',sid).maybeSingle(); if(error) throw error; // 못 읽었는데 저장하면 예전 메모가 사라진다
+    const body=[data?.body,line].filter(Boolean).join('\n').slice(-5000); await API.noteSave(sid, body); shown(body);
   }
 });
-async function qzStart(s){
+async function qzStart(s, only){ // only: 이 카드들에서만 낸다(빨리 넘긴 카드 확인)
   S.qz={sid:s.id, busy:true}; render();
   try{
     if(!S.fa||S.fa.status!=='ready') await flAdminLoad();
     const cards=S.fa?.cards||[], byId=new Map(cards.map(c=>[c.id,c]));
-    const known=(await API.flashStatesOf(s.id)).filter(x=>x.queue==='review'&&byId.has(x.card_id)).map(x=>byId.get(x.card_id));
+    const known=only ? only.filter(id=>byId.has(id)).map(id=>byId.get(id)) : (await API.flashStatesOf(s.id)).filter(x=>x.queue==='review'&&byId.has(x.card_id)).map(x=>byId.get(x.card_id));
     const pick=flShuffle(known.slice()).slice(0,10);
     const items=pick.map(c=>{ const same=cards.filter(x=>x.deck_id===c.deck_id&&x.id!==c.id&&x.back.trim()!==c.back.trim()), other=cards.filter(x=>x.deck_id!==c.deck_id&&x.back.trim()!==c.back.trim());
       const wrong=[...new Set(flShuffle(same.slice()).concat(flShuffle(other.slice())).map(x=>x.back))].slice(0,3);
       const opts=flShuffle([c.back, ...wrong]); return {card:c, opts, ans:opts.indexOf(c.back), pick:null}; }).filter(x=>x.opts.length>=2);
-    S.qz={sid:s.id, nick:s.nick, items, i:0, known:known.length, mode:'menu'};
+    S.qz={sid:s.id, nick:s.nick, items, i:0, known:known.length, mode:'menu', only};
   }catch(e){ S.qz={sid:s.id, err:'카드 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'}; }
   render();
 }
@@ -6351,7 +6359,7 @@ function vQuiz(){
   if(!Q.items.length) return back+`<p class="lede" style="padding:12px 0">${esc(Q.nick)} 학생이 '익혔다'고 한 카드가 아직 없어요. 카드를 공부해 복습 단계로 넘어간 카드가 생기면 낼 수 있어요.</p>`;
   const N=Q.items.length;
   if(Q.mode==='menu') return back+`<div><span class="label">${esc(Q.nick)}</span><h2 class="dr-title">쪽지 시험 ${N}문제</h2></div>
-    <p class="lede">'익혔다'고 넘긴 카드 ${Q.known}장 중 ${N}장을 골랐어요. 앞면을 보고 맞는 뒷면을 고르는 4지선다예요.</p>
+    <p class="lede">${Q.only?`최근 ${EV_DAYS}일에 2초도 안 보고 '알맞음·쉬움'으로 넘긴`:"'익혔다'고 넘긴"} 카드 ${Q.known}장 중 ${N}장을 골랐어요. 앞면을 보고 맞는 뒷면을 고르는 4지선다예요.</p>
     <div class="dr-save"><button class="btn" data-qz="solve">이 기기에서 바로 풀게 하기</button><button class="btn alt" data-qz="print">인쇄하기 (정답지는 마지막 장)</button><button class="linkbtn" data-qz="again">다른 카드로 다시 고르기</button></div>`;
   if(Q.mode==='print') return `<div class="qz-print"><div class="no-print">${back}<div class="dr-save"><button class="btn" data-qz="doprint">인쇄</button><button class="linkbtn" data-qz="menu">돌아가기</button></div></div>
     <h2 class="qz-h">쪽지 시험 · ${esc(Q.nick)} <small>${fmtDate(Date.now())} · 이름 ________</small></h2>
@@ -6376,14 +6384,14 @@ function bindQuiz(){
   if(S.screen!=='adminStudent') return;
   const s=S.admin?.students.find(x=>x.id===S.view);
   app.querySelectorAll('[data-qz]').forEach(b=>b.onclick=async()=>{ const a=b.dataset.qz, Q=S.qz;
-    if(a==='start'||a==='again'){ qzStart(s); window.scrollTo(0,0); return; }
+    if(a==='start'||a==='again'){ qzStart(s, a==='again'?Q?.only:undefined); window.scrollTo(0,0); return; }
     if(a==='close'){ S.qz=null; return render(); }
     if(a==='menu'){ Q.mode='menu'; return render(); }
     if(a==='solve'){ Q.items.forEach(x=>x.pick=null); Q.i=0; Q.mode='solve'; Q.noted=false; render(); window.scrollTo(0,0); return; }
     if(a==='print'){ Q.mode='print'; return render(); }
     if(a==='doprint'){ window.print(); return; }
     if(a==='note'){ const N=Q.items.length, ok=Q.items.filter(x=>x.pick===x.ans).length, wr=Q.items.filter(x=>x.pick!==x.ans).map(x=>x.card.front.split('\n')[0].slice(0,20));
-      b.disabled=true; try{ await API.noteAppend(Q.sid, `${fmtDate(Date.now())} 카드 쪽지 시험 ${ok}/${N}${wr.length?` · 틀림: ${wr.join(', ')}`:''}`); Q.noted=true; }catch(e){ b.disabled=false; b.textContent='저장 실패 · 다시'; return; } render(); }
+      b.disabled=true; try{ await API.noteAppend(Q.sid, `${fmtDate(Date.now())} 카드 쪽지 시험${Q.only?'(빨리 넘긴 카드)':''} ${ok}/${N}${wr.length?` · 틀림: ${wr.join(', ')}`:''}`); Q.noted=true; }catch(e){ b.disabled=false; b.textContent='저장 실패 · 다시'; return; } render(); }
   });
   app.querySelectorAll('[data-qz-pick]').forEach(b=>b.onclick=()=>{ const Q=S.qz; Q.items[Q.i].pick=+b.dataset.qzPick; if(Q.i+1<Q.items.length) Q.i++; else Q.mode='done'; render(); window.scrollTo(0,0); });
 }
@@ -6418,7 +6426,7 @@ vAdminStudent = () => {
   const tab=STU_TABS.some(t=>t[0]===S.stab)?S.stab:'flash';
   const body = tab==='flash' ? actSection(s)+flStudentSection(s)
     : tab==='drill' ? drillStudentSection(s)
-    : tab==='study' ? taStudentSection(s)+studySection(s)
+    : tab==='study' ? taStudentSection(s)+studySection(s)+evSection(s)
     : tab==='parent' ? parentSection(s)
     : manageSection(s)+consentSection(s);
   return `<div class="top"><button class="quit" data-act="adminBack">← 학생 목록</button><span class="combo mono">최근 접속 ${fmtDate(s.lastSeen)}</span></div>
@@ -6428,6 +6436,70 @@ vAdminStudent = () => {
 };
 document.addEventListener('click', e=>{ const b=e.target.closest?.('[data-stab]'); if(!b||S.screen!=='adminStudent') return; if(S.stab===b.dataset.stab) return; S.stab=b.dataset.stab; render(); });
 document.addEventListener('click', e=>{ const b=e.target.closest?.('[data-hwfor]'); if(!b) return; S.hwPre='student:'+b.dataset.hwfor; S.adminTab='hw'; go('admin'); });
+
+/* ===== 선생님 학생 상세: 카드 넘김 근거 =====
+   flash_logs(카드마다 누른 버튼·걸린 시간·시각)를 그대로 읽어 계산한다. 서버 설정은 필요 없고 지난 기록도 나온다.
+   빨리 넘김: 앞면이 나온 때부터 2초 안에 '알맞음·쉬움'. 10분 뒤 다시 나온 카드(learn·relearn)는 빨라도 당연하므로 세지 않는다.
+   몰아 넘김: 빨리 넘김이 10장 이상 이어진 구간. 다른 카드가 끼거나 1분 넘게 쉬면 끊는다. */
+const EV_DAYS=30, EV_MS=2000, EV_RUN=10;
+Object.assign(API, {
+  async cardLogs(id){
+    const since=Date.now()-EV_DAYS*DAY;
+    if(DEMO) return flDemo().flash.logs.filter(l=>l.student_id===id&&l.reviewed_at>=since).map(l=>({...l, at:l.reviewed_at}));
+    const out=[];
+    for(let k=0;;k+=1000){ const r=await sb.from('flash_logs').select('id,card_id,rating,kind,elapsed_ms,reviewed_at').eq('student_id',id).gte('reviewed_at',new Date(since).toISOString()).order('reviewed_at').order('id').range(k,k+999);
+      if(r.error) throw r.error; out.push(...r.data); if(r.data.length<1000) return out.map(l=>({...l, at:Date.parse(l.reviewed_at)})); }
+  }
+});
+function evCalc(logs){
+  const L=logs.filter(l=>l.kind==='new'||l.kind==='review').sort((a,b)=>a.at-b.at), fast=l=>l.rating>=3&&l.elapsed_ms<EV_MS;
+  const runs=[]; let cur=[]; const end=()=>{ if(cur.length>=EV_RUN) runs.push(cur); cur=[]; };
+  L.forEach(l=>{ if(!fast(l)) return end(); if(cur.length&&l.at-cur.at(-1).at>60000) end(); cur.push(l); }); end();
+  const nw=L.filter(l=>l.kind==='new'), rv=L.filter(l=>l.kind==='review'), F=L.filter(fast);
+  return {n:L.length, fast:F.length, cards:[...new Set(F.map(l=>l.card_id))], nw:nw.length, nwFast:nw.filter(fast).length, rv:rv.length, again:rv.filter(l=>l.rating===1).length,
+    runs:runs.map(r=>({at:r[0].at, n:r.length, sec:r.reduce((a,l)=>a+l.elapsed_ms,0)/1000, logs:r})).sort((a,b)=>b.n-a.n), inRuns:runs.reduce((a,r)=>a+r.length,0)};
+}
+function evLoad(id){
+  S.ev={id, status:'loading', open:null, all:false};
+  API.cardLogs(id).then(d=>{ if(S.ev?.id!==id) return; S.ev={id, status:'ready', open:null, all:false, ...evCalc(d)}; if(!S.fa) flAdminLoad(); render(); })
+    .catch(()=>{ if(S.ev?.id!==id) return; S.ev={id, status:'error'}; render(); });
+}
+// 메모 칸에 쓰던 글은 화면을 다시 그려도 남긴다
+document.addEventListener('input', e=>{ if(e.target.id==='noteBody') S.noteDraft={sid:e.target.form.dataset.sid, body:e.target.value}; });
+const evWhen=t=>{ const d=new Date(t), h=d.getHours(); return `${d.getMonth()+1}월 ${d.getDate()}일(${'일월화수목금토'[d.getDay()]}) ${h<12?'오전':'오후'} ${h%12||12}:${String(d.getMinutes()).padStart(2,'0')}`; };
+const evSec=x=>x<60?`${Math.round(x)}초`:`${Math.floor(x/60)}분${Math.round(x%60)?` ${Math.round(x%60)}초`:''}`;
+const evPct=(a,b)=>b?`${Math.round(a/b*1000)/10}%`:'0%';
+function evSection(s){
+  const E=S.ev, wrap=b=>`<section class="study-sec"><span class="label">카드 넘김 근거 · 최근 ${EV_DAYS}일</span>${b}</section>`;
+  if(!E||E.id!==s.id){ queueMicrotask(()=>{ if(S.ev?.id!==s.id) evLoad(s.id); }); return wrap('<p class="note">불러오는 중…</p>'); }
+  if(E.status==='loading') return wrap('<p class="note">불러오는 중…</p>');
+  if(E.status!=='ready') return wrap('<p class="note">카드 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p><button class="linkbtn" data-ev="reload">다시 불러오기</button>');
+  if(!E.n) return wrap(`<p class="note">최근 ${EV_DAYS}일 카드 기록이 없어요.</p>`);
+  // 같은 학원 학생들의 '다시' 비율 가운데값(복습 100번 이상인 학생만)
+  const peer=Object.entries(S.fa?.stats?.students||{}).filter(([id,x])=>id!==s.id&&x.review30>=100).map(([,x])=>1-x.kept30/x.review30).sort((a,b)=>a-b), mid=peer.length>=3?peer[peer.length>>1]:null;
+  const byId=new Map((S.fa?.cards||[]).map(c=>[c.id,c])), runs=E.all?E.runs:E.runs.slice(0,5);
+  return wrap(`
+    <section class="stats"><div class="stat"><b>${evPct(E.fast,E.n)}</b><small>2초 안에 넘김</small></div><div class="stat"><b>${E.runs.length}<small>번</small></b><small>몰아 넘김</small></div><div class="stat"><b>${evPct(E.again,E.rv)}</b><small>복습 '다시'</small></div></section>
+    <p class="note">카드 ${E.n}번 중 ${E.fast}번을 앞면이 나온 지 2초 안에 '알맞음·쉬움'으로 넘겼어요.${E.nwFast?` 그중 ${E.nwFast}번은 처음 보는 새 카드예요(새 카드 ${E.nw}장 중).`:''}</p>
+    <p class="note">복습 ${E.rv}번 중 '다시'는 ${E.again}번이에요.${mid!==null?` 다른 학생 가운데값은 ${Math.round(mid*1000)/10}%예요.`:''}</p>
+    ${E.runs.length?`<span class="label">몰아 넘긴 구간 · ${EV_RUN}장 이상 이어서 2초 안에 넘김</span><div>${runs.map(r=>{ const k=String(r.at), on=E.open===k; return `<button class="ev-run" data-ev="run" data-k="${k}" aria-expanded="${on}"><span>${evWhen(r.at)}</span><b>${r.n}장을 ${evSec(r.sec)}에</b><small>한 장 평균 ${(r.sec/r.n).toFixed(1)}초 · 모두 '알맞음·쉬움' · ${on?'접기':'카드 보기'}</small></button>${on?`<ol class="ev-cards">${r.logs.map(l=>`<li><span>${esc((byId.get(l.card_id)?.front||'지워진 카드').split('\n')[0])}</span><span>${(l.elapsed_ms/1000).toFixed(1)}초${l.kind==='new'?' · 새 카드':''}</span></li>`).join('')}</ol>`:''}`; }).join('')}</div>
+      ${E.runs.length>5?`<button class="linkbtn" data-ev="all">${E.all?'5개만 보기':`${E.runs.length}개 모두 보기`}</button>`:''}`:`<p class="note">몰아 넘긴 구간은 없어요.</p>`}
+    ${E.cards.length?`<button class="btn alt" data-ev="quiz">쪽지 시험 · 빨리 넘긴 카드 ${E.cards.length}장에서 10문제</button>`:''}
+    ${E.noted?'<p class="schedule-success">상담 노트에 남겼어요.</p>':'<button class="linkbtn" data-ev="note">상담 노트에 남기기</button>'}
+    <p class="note dim">잘 아는 카드는 빨리 넘길 수도 있어요. 빨리 넘긴 카드로 쪽지 시험을 봐서 실제로 외웠는지 확인해 보세요.</p>`);
+}
+document.addEventListener('click', async e=>{
+  const b=e.target.closest?.('[data-ev]'), E=S.ev; if(!b||S.screen!=='adminStudent'||!E||E.id!==S.view) return;
+  const a=b.dataset.ev, s=S.admin.students.find(x=>x.id===E.id); if(!s) return;
+  if(a==='reload'){ evLoad(s.id); return render(); }
+  if(a==='run'){ E.open=E.open===b.dataset.k?null:b.dataset.k; return render(); }
+  if(a==='all'){ E.all=!E.all; return render(); }
+  if(a==='quiz'){ qzStart(s, E.cards); window.scrollTo(0,0); return; }
+  if(a==='note'){ const r=E.runs[0]; b.disabled=true;
+    try{ await API.noteAppend(s.id, `${fmtDate(Date.now())} 카드 넘김(최근 ${EV_DAYS}일): 2초 안에 넘김 ${E.fast}/${E.n}번(${evPct(E.fast,E.n)}) · 몰아 넘김 ${E.runs.length}번${r?` · 가장 긴 구간 ${evWhen(r.at)} ${r.n}장을 ${evSec(r.sec)}에`:''} · 복습 '다시' ${E.again}/${E.rv}번`); E.noted=true; }
+    catch(err){ b.disabled=false; b.textContent='저장 실패 · 다시'; return; }
+    if(S.ev===E) render(); }
+});
 
 /* ===== 받을 대상 고르기: 학년(중1~고3)별로 묶고, 학년마다 '전체' 체크 =====
    값은 예전과 같다(all · group:/class: · student:). 학년 전체 칸은 그 학년 학생 칸을 한꺼번에 체크할 뿐 따로 저장되지 않는다. */
