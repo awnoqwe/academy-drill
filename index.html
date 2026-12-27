@@ -1641,6 +1641,7 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 #plan{position:fixed;inset:0;z-index:900;background:var(--paper)}
 #plan iframe{display:block;width:100%;height:100%;border:0}
 #plan p{margin:0;padding:24px;color:var(--ink)}
+.passage .fig{display:block;box-sizing:border-box;max-width:100%;max-height:360px;margin:10px auto;padding:10px;background:#fff;border-radius:10px}
 .td-h .linkbtn{margin-left:auto}
 .td-wk{margin:0 0 2px;font-size:14px;font-weight:700}
 .td-wk:not(:first-of-type){margin-top:14px}
@@ -1820,6 +1821,8 @@ function mtx(s){
   }
   return out+tx(s.slice(last));
 }
+// 드릴 지문: [그림: phys/1-07.png]을 figs 폴더의 그림으로 바꾼다
+const psg = s => mtx(s).replace(/\n*\[그림: ?((?:[\w-]+\/)*[\w-]+\.(?:png|svg))\]\n*/g, '<img class="fig" src="figs/$1" alt="문제 그림">');
 window.mathReady=()=>{ try{ if(typeof render==='function'&&app?.innerHTML&&/\$/.test(app.textContent)) render(); }catch(e){} };
 const unitName = id => unitInfo(id).name;
 const MARK = {ok:['O','o','맞힘'], wrong:['X','x','틀림'], unknown:['?','x','모름'], missing:['△','m','선지에 없음']};
@@ -2433,7 +2436,7 @@ function vDrill(){
   <article class="sheet">
     <div class="meta"><span class="unit">${unitName(c.unit)}${retry?' · 다시':''}</span><span>${esc(c.tag)}</span></div>
     <p class="trigger">${mtx(c.stem)}</p>
-    ${c.passage?`<div class="passage ${c.poem?'poem':''}">${mtx(c.passage)}</div>`:''}
+    ${c.passage?`<div class="passage ${c.poem?'poem':''}">${psg(c.passage)}</div>`:''}
     ${S.phase==='think'?'<p class="ask">이 문제를 보면 무엇부터 떠올려야 할까요? 머릿속으로 정한 다음 눌러요.</p>':''}
     ${opts}${fb}
   </article>
@@ -5936,7 +5939,7 @@ function drillPreview(F){
   const prevOpts=F.opts.filter(o=>o.t.trim());
   return `<article class="sheet"><div class="meta"><span class="unit">${F.unit==='__new'?esc((F.nunit||'').trim()||'새 단원'):F.unit?esc(unitName(F.unit)):'단원'}</span><span>${esc(F.tag||'')}</span></div>
       <p class="trigger">${F.stem.trim()?mtx(F.stem):'<span class="dim">(문제를 쓰면 여기에 나와요)</span>'}</p>
-      ${F.passage.trim()?`<div class="passage ${F.poem?'poem':''}">${mtx(F.passage)}</div>`:''}
+      ${F.passage.trim()?`<div class="passage ${F.poem?'poem':''}">${psg(F.passage)}</div>`:''}
       <ul class="opts">${prevOpts.map((o,i)=>`<li class="option-row"><div class="opt ${o.ok?'right':''}"><span class="bub">${i+1}</span><span>${mtx(o.t)}</span></div></li>`).join('')}</ul>
       ${F.explain.trim()?`<div class="verdict"><h3>해설</h3><p>${mtx(F.explain)}</p></div>`:''}</article>`;
 }
