@@ -1659,29 +1659,23 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 .inkzone.on .ink{display:block}
 .inkzone.on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y pinch-zoom}
-.inkzone.on.finger{touch-action:none}
 .inkzone.on img{-webkit-user-drag:none;pointer-events:none}
 .inkpad{display:none;box-sizing:border-box;height:600px;border:1px dashed var(--rule);border-radius:12px;padding:10px 14px;font-size:12.5px;color:var(--faint)}
 .inkzone.on .inkpad{display:block}
-.inkbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
-.inkbar.on{position:sticky;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:5;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:5px;justify-content:space-between}
+.inkbar{display:flex;flex-wrap:wrap;gap:6px}
+.inkbar.on{position:sticky;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:5;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:5px}
 .inktools{display:none;flex-wrap:wrap;gap:4px}.inkbar.on .inktools{display:flex}
 .inkbar button{border:0;background:none;color:var(--muted);font:600 13.5px/1 var(--f-body);padding:0 11px;min-height:36px;border-radius:8px;cursor:pointer}
 .inkbar:not(.on){margin-block:-8px}.inkbar:not(.on) button{border:1px solid var(--rule);min-height:32px}
-@media (max-width:560px){.inkbar.on{justify-content:flex-start;gap:3px}.inkbar.on .inktools{display:contents}.inkbar.on button{font-size:13px;padding:0 9px;min-height:32px}}
+@media (max-width:560px){.inkbar.on{gap:3px}.inkbar.on .inktools{display:contents}.inkbar.on button{font-size:13px;padding:0 9px;min-height:32px}}
 .inkbar button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .inkbar button:disabled{opacity:.35;cursor:default}
 .inkbar button{transition:background .18s,color .18s,opacity .18s,transform .18s var(--ease);-webkit-tap-highlight-color:transparent}
 .inkbar button:active:not(:disabled){transform:scale(.9);background:var(--hover);transition-duration:.05s}
 .inkbar button[aria-pressed="true"]:active{background:var(--ink)}
 @media (hover:hover){.inkbar button:not([aria-pressed="true"]):not(:disabled):hover{background:var(--hover);color:var(--ink)}}
-.inkbar.pop [data-ink="on"]{animation:inkpop .32s var(--ease)}
-.inkbar.pop .inktools button{animation:inkin .26s var(--ease) both}
-.inkbar.pop .inktools button:nth-child(2){animation-delay:.03s}.inkbar.pop .inktools button:nth-child(3){animation-delay:.06s}.inkbar.pop .inktools button:nth-child(4){animation-delay:.09s}.inkbar.pop .inktools button:nth-child(5){animation-delay:.12s}
-.inkzone.pop .inkpad{animation:inkin .3s var(--ease)}
-@keyframes inkpop{40%{transform:scale(1.12)}}
-@keyframes inkin{from{opacity:0;transform:translateY(-6px)}}
-@media (prefers-reduced-motion:reduce){.inkbar *,.inkzone.pop .inkpad{animation:none!important;transition:none!important}}
+.inkpad{overflow:hidden}
+@media (prefers-reduced-motion:reduce){.inkbar *{transition:none!important}}
 #app[data-screen="drill"] .opt{font-size:16px;font-weight:500;line-height:1.65}
 #app[data-screen="drill"] .verdict p{font-size:16px;line-height:1.7}
 .td-h .linkbtn{margin-left:auto}
@@ -2505,19 +2499,20 @@ function vDrill(){
 }
 
 /* --- 필기: 드릴 문제 위에 펜으로 쓴다 ---
-   펜은 쓰기, 손가락은 화면 넘기기·답 고르기. 펜이 없으면 '손가락'을 켜서 쓴다(그때는 두 손가락으로 넘긴다).
+   펜은 쓰기, 손가락은 화면 넘기기·답 고르기. '필기' 버튼은 패드이거나 펜을 써 본 기기에만 보인다.
    저장하지 않는다. 해설을 볼 때까지 남고 다음 문제로 가면 지워진다. 켬/끔만 이 기기에 기억한다. */
-const INK = {set:null, idx:-1, st:[], hist:[], w:0, tool:'pen', finger:false, cur:null, pen:false, last:0, ro:null};
+const INK = {set:null, idx:-1, st:[], hist:[], w:0, tool:'pen', cur:null, pen:false, last:0, ro:null};
 const inkTablet = () => navigator.maxTouchPoints>0 && Math.min(innerWidth,innerHeight)>=600;
-const inkOn = () => loc().ink ?? inkTablet();
+const inkHas = () => inkTablet() || !!loc().inkPen;
+const inkOn = () => inkHas() && (loc().ink ?? true);
 const inkBar = () => { const on=inkOn(), b=(k,t,p,l)=>`<button type="button" data-ink="${k}"${p==null?'':` aria-pressed="${p}"`}${l?` aria-label="${l}"`:''}>${t}</button>`;
-  return `<div class="inkbar${on?' on':''}">${b('on','필기',on)}<span class="inktools">${b('pen','펜',INK.tool==='pen')}${b('erase','지우개',INK.tool==='erase')}${b('undo','되돌리기')}${b('clear','모두 지우기')}${loc().inkPen?'':b('finger','손가락으로 쓰기',INK.finger)}</span></div>`; };
+  return `<div class="inkbar${on?' on':''}"${inkHas()?'':' hidden'}>${b('on','필기',on)}<span class="inktools">${b('pen','펜',INK.tool==='pen')}${b('erase','지우개',INK.tool==='erase')}${b('undo','되돌리기')}${b('clear','모두 지우기')}</span></div>`; };
 function inkMount(){
   if(INK.ro){ INK.ro.disconnect(); INK.ro=null; }
-  INK.cur=null; INK.pen=false;
+  INK.cur=null; INK.pen=false; INK.moving=false;
   const z=S.screen==='drill'&&app.querySelector('.inkzone'); if(!z) return;
   if(INK.set!==S.set||INK.idx!==S.idx) Object.assign(INK,{set:S.set, idx:S.idx, st:[], hist:[], w:0, tool:'pen'});
-  const cv=z.querySelector('canvas'), bar=app.querySelector('.inkbar'), g=cv.getContext('2d'); let dpr=1, k=1, fingers=new Map();
+  const cv=z.querySelector('canvas'), bar=app.querySelector('.inkbar'), g=cv.getContext('2d'); let dpr=1, k=1;
   const stroke=s=>{ const p=s.p; g.strokeStyle=g.fillStyle='#2f80ed'; g.lineCap=g.lineJoin='round';
     if(p.length<2){ g.beginPath(); g.arc(p[0][0],p[0][1],1.3,0,7); g.fill(); return; }
     for(let i=1;i<p.length;i++) seg(p,i);
@@ -2526,47 +2521,53 @@ function inkMount(){
   const seg=(p,i)=>{ const a=p[i-1], b=p[i], o=p[i-2]||a; g.lineWidth=1+2.4*b[2]; g.beginPath(); g.moveTo((o[0]+a[0])/2,(o[1]+a[1])/2); g.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2); g.stroke(); };
   const draw=()=>{ g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height); g.setTransform(dpr*k,0,0,dpr*k,0,0); INK.st.forEach(stroke); if(INK.cur?.s) stroke(INK.cur.s); };
   const size=()=>{ const w=z.clientWidth, h=z.clientHeight; if(!w) return; if(!INK.st.length||!INK.w) INK.w=w; dpr=Math.min(2,window.devicePixelRatio||1); k=w/INK.w; cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); draw(); };
-  const sync=()=>{ const on=inkOn(); bar.classList.toggle('on',on); z.classList.toggle('on',on); z.classList.toggle('finger',on&&INK.finger);
-    const P={on, pen:INK.tool==='pen', erase:INK.tool==='erase', finger:INK.finger}; bar.querySelectorAll('[data-ink]').forEach(b=>{ if(b.dataset.ink in P) b.setAttribute('aria-pressed',P[b.dataset.ink]); });
+  const sync=()=>{ const on=inkOn(); bar.hidden=!inkHas(); bar.classList.toggle('on',on); z.classList.toggle('on',on);
+    const P={on, pen:INK.tool==='pen', erase:INK.tool==='erase'}; bar.querySelectorAll('[data-ink]').forEach(b=>{ if(b.dataset.ink in P) b.setAttribute('aria-pressed',P[b.dataset.ink]); });
     bar.querySelector('[data-ink=undo]').disabled=!INK.hist.length; bar.querySelector('[data-ink=clear]').disabled=!INK.st.length; };
   const keep=()=>{ INK.hist.push(INK.st.slice()); if(INK.hist.length>60) INK.hist.shift(); };
-  // 도구가 펼쳐지는 움직임은 켤 때 한 번만(답을 고를 때마다 다시 움직이지 않게)
-  const setOn=v=>{ loc().ink=v; saveLoc(); bar.classList.toggle('pop',v); z.classList.toggle('pop',v); sync(); size(); };
+  // 켜면 도구 막대가 '필기' 버튼에서 옆으로 펼쳐지고 풀이 칸이 아래로 열린다. 끄면 거꾸로 접힌 뒤 꺼진다
+  let moves=[];
+  const setOn=v=>{ loc().ink=v; saveLoc(); moves.forEach(a=>a.cancel()); moves=[]; cv.style.height='';
+    if(v){ sync(); size(); }
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches||!bar.animate){ sync(); size(); return; }
+    const btn=bar.querySelector('[data-ink=on]'), pad=z.querySelector('.inkpad'), tools=[...bar.querySelectorAll('.inktools button')], ms=v?460:300;
+    btn.setAttribute('aria-pressed',v);
+    const o={duration:ms, easing:v?'cubic-bezier(.16,1,.3,1)':'cubic-bezier(.4,0,.2,1)', fill:'both', direction:v?'normal':'reverse'}, w=btn.offsetLeft+btn.offsetWidth+5, h=btn.offsetTop+btn.offsetHeight+5;
+    cv.style.height=cv.clientHeight+'px'; INK.moving=true;
+    moves=[ bar.animate([{clipPath:`inset(0 calc(100% - ${w}px) calc(100% - ${h}px) 0 round 12px)`},{clipPath:'inset(0 0 0 0 round 12px)'}],o),
+      pad.animate([{height:'0px',opacity:0,paddingBlock:'0px'},{opacity:1,offset:.4},{height:pad.offsetHeight+'px',opacity:1}],{...o,duration:ms*1.25}),
+      ...tools.map((t,i)=>t.animate([{opacity:0,transform:'translateX(-28px)'},{opacity:1,transform:'none'}],{...o,delay:v?50+i*45:0})) ];
+    const mine=moves; Promise.all(mine.map(a=>a.finished)).then(()=>{ if(moves!==mine) return; mine.forEach(a=>a.cancel()); moves=[]; INK.moving=false; cv.style.height=''; if(z.isConnected){ sync(); size(); } },()=>{}); };
   bar.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{ const a=b.dataset.ink;
-    if(a==='on'){ if(!inkOn()&&!loc().inkPen) INK.finger=true; setOn(!inkOn()); return; }
+    if(a==='on'){ setOn(!inkOn()); return; }
     if(a==='pen'||a==='erase') INK.tool=a;
     else if(a==='undo'){ if(INK.hist.length) INK.st=INK.hist.pop(); }
     else if(a==='clear'){ if(INK.st.length){ keep(); INK.st=[]; } }
-    else if(a==='finger') INK.finger=!INK.finger;
     sync(); size(); });
   const at=e=>{ const r=z.getBoundingClientRect(); return [(e.clientX-r.left)/k, (e.clientY-r.top)/k, e.pointerType==='pen'&&e.pressure?e.pressure:.45]; };
   // 지우개는 닿은 획을 통째로 지운다
   const rub=(a,b)=>{ const R=9/k, d=(x,y)=>{ const vx=b[0]-a[0], vy=b[1]-a[1], L=vx*vx+vy*vy, t=L?Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/L)):0; return Math.hypot(x-a[0]-t*vx, y-a[1]-t*vy); };
-    const left=INK.st.filter(s=>!s.p.some((q,i)=>{ const o=s.p[i-1]; return d(q[0],q[1])<R||(o&&d((o[0]+q[0])/2,(o[1]+q[1])/2)<R); }));
+    const left=INK.st.filter(s=>!s.p.some((q,i)=>{ const o=s.p[i-1]||q, n=Math.ceil(Math.hypot(q[0]-o[0],q[1]-o[1])/R)||1; for(let j=1;j<=n;j++) if(d(o[0]+(q[0]-o[0])*j/n, o[1]+(q[1]-o[1])*j/n)<R) return true; return false; }));
     if(left.length<INK.st.length){ if(!INK.cur.cut){ keep(); INK.cur.cut=true; } INK.st=left; draw(); } };
   const penish=e=>e.pointerType==='pen', busy=()=>INK.pen||Date.now()-INK.last<350;
-  const end=(e,drop)=>{ const c=INK.cur; if(!c||c.id!==e.pointerId) return; INK.cur=null; if(penish(e)){ INK.pen=false; INK.last=Date.now(); }
-    if(c.s&&!drop){ keep(); INK.st=[...INK.st,c.s]; } draw(); sync(); };
+  const end=e=>{ const c=INK.cur; if(!c||c.id!==e.pointerId) return; INK.cur=null; INK.pen=false; INK.last=Date.now();
+    if(c.s){ keep(); INK.st=[...INK.st,c.s]; } draw(); sync(); };
   z.onpointerdown=e=>{
-    if(e.pointerType==='touch') fingers.set(e.pointerId,[e.clientX,e.clientY]);
-    if(penish(e)){ if(loc().ink===false) return; if(!loc().inkPen){ loc().inkPen=true; INK.finger=false; saveLoc(); bar.querySelector('[data-ink=finger]')?.remove(); } if(!inkOn()) setOn(true); else sync(); }
-    else { if(!inkOn()||!INK.finger||busy()||e.button) return; if(fingers.size>1){ if(INK.cur) end({pointerId:INK.cur.id},true); return; } }
-    if(INK.cur) INK.cur=null;
-    e.preventDefault(); const p=at(e), er=INK.tool==='erase'||!!(e.buttons&32); INK.pen=penish(e);
+    if(!penish(e)||loc().ink===false) return;
+    if(!inkOn()){ loc().inkPen=true; setOn(true); } else if(!loc().inkPen){ loc().inkPen=true; saveLoc(); }
+    e.preventDefault(); const p=at(e), er=INK.tool==='erase'||!!(e.buttons&32); INK.pen=true;
     INK.cur={id:e.pointerId, er, l:p, s:er?null:{p:[p]}}; try{ z.setPointerCapture(e.pointerId); }catch(_){}
     if(er) rub(p,p); else { g.setTransform(dpr*k,0,0,dpr*k,0,0); stroke(INK.cur.s); } };
   z.onpointermove=e=>{
-    const f=fingers.get(e.pointerId); if(f){ if(fingers.size>1&&INK.finger&&inkOn()&&!INK.pen) window.scrollBy(0,(f[1]-e.clientY)/fingers.size); fingers.set(e.pointerId,[e.clientX,e.clientY]); }
     const c=INK.cur; if(!c||c.id!==e.pointerId) return;
     const L=e.getCoalescedEvents?.()||[]; (L.length?L:[e]).forEach(v=>{ const p=at(v), l=c.l; if(Math.hypot(p[0]-l[0],p[1]-l[1])<.7) return; if(c.er) rub(l,p); else { c.s.p.push(p); g.setTransform(dpr*k,0,0,dpr*k,0,0); seg(c.s.p,c.s.p.length-1); } c.l=p; }); };
-  z.onpointerup=e=>{ fingers.delete(e.pointerId); end(e); };
-  z.onpointercancel=e=>{ fingers.delete(e.pointerId); end(e, !penish(e)); };
+  z.onpointerup=z.onpointercancel=end;
   // 펜으로 쓸 때와 그 직후의 손바닥은 화면을 넘기지 못하게 막는다. 손가락만 닿으면 그대로 넘어간다
   const hold=e=>{ const t=e.changedTouches?.[0]; if(loc().ink!==false&&(INK.pen||busy()||t?.touchType==='stylus')&&e.cancelable) e.preventDefault(); };
   z.addEventListener('touchstart',hold,{passive:false}); z.addEventListener('touchmove',hold,{passive:false});
   // 펜이 화면 가까이 오면(닿기 전) 미리 넘기기를 끈다
   z.onpointerover=e=>{ if(penish(e)&&loc().ink!==false) z.style.touchAction='none'; }; z.onpointerleave=e=>{ if(penish(e)) z.style.touchAction=''; };
-  sync(); size(); INK.ro=new ResizeObserver(()=>{ if(z.isConnected&&(Math.round(z.clientWidth*dpr)!==cv.width||Math.round(z.clientHeight*dpr)!==cv.height)) size(); }); INK.ro.observe(z);
+  sync(); size(); INK.ro=new ResizeObserver(()=>{ if(z.isConnected&&!INK.moving&&(Math.round(z.clientWidth*dpr)!==cv.width||Math.round(z.clientHeight*dpr)!==cv.height)) size(); }); INK.ro.observe(z);
 }
 // 쓰는 중에 손바닥이 선택지·버튼을 누르는 것을 막는다
 document.addEventListener('click',e=>{ if(S.screen==='drill'&&e.pointerType==='touch'&&(INK.pen||Date.now()-INK.last<350)){ e.preventDefault(); e.stopPropagation(); } },true);
