@@ -20,7 +20,7 @@ document.querySelector('link[rel=manifest]').href=p+'manifest.webmanifest';docum
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://clorhqiyjtutvzacumyk.supabase.co" crossorigin>
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Serif+KR:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}
 
@@ -30,11 +30,11 @@ document.querySelector('link[rel=manifest]').href=p+'manifest.webmanifest';docum
   --paper:#ffffff; --sheet:#f5f5f3; --ink:#121212; --muted:#545452; --faint:#8b8b88; --rule:#dedede; --rule-strong:#121212;
   --good:#147a3d; --good-soft:#e7f4ec; --bad:#b42318; --bad-soft:#fdecec; --track:#ececea; --mid:#9a5b00; --hover:#f4f4f2; --pill:#121212; --pill-ink:#ffffff; color-scheme:light;
   --cta:#c4161c; --cta-ink:#ffffff; --omr:#c4161c; --new:#c4161c; --omr-soft:#fdecec; --anki-new:#1d6fd6; --anki-lrn:#c4161c; --anki-rev:#147a3d;
-  /* 글꼴: 화면 전체는 Pretendard(OFL), 국어 지문만 명조(Noto Serif KR, OFL). --f-serif·--f-mast는 예전 이름을 그대로 두고 Pretendard를 가리킨다. */
+  /* 글꼴: 화면 전체와 드릴 지문까지 모두 Pretendard(OFL). --f-serif·--f-mast·--f-text는 예전 이름을 그대로 두고 Pretendard를 가리킨다. */
   --f-mast:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --f-serif:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --f-body:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-  --f-text:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo",Georgia,serif;
+  --f-text:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
