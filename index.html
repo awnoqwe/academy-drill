@@ -1663,6 +1663,7 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .inkpad{display:none;box-sizing:border-box;height:600px;border:1px dashed var(--rule);border-radius:12px;padding:10px 14px;font-size:12.5px;color:var(--faint)}
 .inkzone.on .inkpad{display:block}
 /* 문제 번호는 왼쪽, 필기 버튼은 오른쪽. 버튼은 켜도 꺼도 크기와 자리가 같고 도구만 왼쪽으로 펼쳐진다 */
+.qnum{font-weight:800;color:var(--ink);margin-right:2px}
 .qno{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden;white-space:nowrap}
 .qno b{color:var(--ink);font-size:14px;font-weight:700;flex:none}
 .qno .unit{overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -2486,13 +2487,18 @@ function vDrill(){
       <button class="linkbtn" style="align-self:flex-start" data-act="askThis">이 문제 질문하기</button>${flLinkBtn(c)}</div>`;
     acts = `<button class="btn" data-act="next">${S.idx+1<n?'다음 문제':'결과 보기'}</button>`;
   }
+  // 'O번'으로 끝나는 꼬리표는 시험지처럼 문제 글 앞에 번호로 넣는다. 글로 시작하지 않는 지문이면 발문 앞에 넣는다
+  const no = String(c.tag||'').match(/(\d+)번\s*$/)?.[1], num = no?`<b class="qnum">${no}.</b> `:'';
+  let pas = c.passage?psg(c.passage):''; const P0='<div class="pblk"><div class="ppar">';
+  const inPas = !!num&&!!pas&&!c.poem&&(pas.startsWith(P0)||!pas.startsWith('<div'));
+  if(inPas) pas = pas.startsWith(P0) ? P0+num+pas.slice(P0.length) : num+pas;
   return `<div class="top"><button class="quit" data-act="quit">← 그만하기</button>
     <span class="combo mono">${S.idx+1} / ${n}${S.combo>=2?` · 콤보 <b>${S.combo}</b>`:''}</span></div>
   <div class="track" aria-hidden="true"><div class="fill" style="width:${(S.idx+(done?1:0))/n*100}%"></div></div>
   <article class="sheet">
-    <div class="meta"><span class="qno"><b>${esc(c.tag)}</b>${c.tag===unitName(c.unit)?'':`<span class="unit">${unitName(c.unit)}</span>`}${retry?'<span class="unit">다시</span>':''}</span>${inkBar()}</div>
-    <div class="inkzone"><p class="trigger">${mtx(c.stem)}</p>
-    ${c.passage?`<div class="passage ${c.poem?'poem':''}">${psg(c.passage)}</div>`:''}
+    <div class="meta"><span class="qno">${no?'':`<b>${esc(c.tag)}</b>`}${c.tag===unitName(c.unit)?'':`<span class="unit">${unitName(c.unit)}</span>`}${retry?'<span class="unit">다시</span>':''}</span>${inkBar()}</div>
+    <div class="inkzone"><p class="trigger">${inPas?'':num}${mtx(c.stem)}</p>
+    ${c.passage?`<div class="passage ${c.poem?'poem':''}">${pas}</div>`:''}
     <div class="inkpad"><span>풀이 칸</span></div><canvas class="ink" aria-hidden="true"></canvas></div>
     ${opts}${fb}
   </article>
