@@ -1637,7 +1637,7 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 #app.pv .brand{position:static;padding-top:12px}
 .pv-open{display:none;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid var(--glass-line);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
 .side{display:flex;flex-direction:column;gap:12px}
-.side.pc{display:none}
+.side.pc,.side-links{display:none}
 /* ===== PC: 선생님·원장 메뉴를 왼쪽에 ===== */
 @media (min-width:900px){
   .wrap.pv{padding-top:0}
@@ -1652,6 +1652,11 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
   .side .tabs:not(.nav-bottom) button:hover{background:var(--hover)}
   .side .tabs:not(.nav-bottom) button[aria-selected="true"]{background:var(--sheet);color:var(--ink);box-shadow:inset 3px 0 0 var(--cta)}
   .side .tabs .badge{margin-left:auto}
+  .side-links{display:flex;flex-direction:column;gap:2px}
+  .side-links:not(:first-child){padding-top:12px;border-top:1px solid var(--glass-line)}
+  .side-links button{border:0;border-radius:10px;background:none;min-height:36px;padding:6px 14px;font-size:13.5px;font-weight:600;text-align:left;color:var(--muted);cursor:pointer}
+  .side-links button:hover{background:var(--hover);color:var(--ink)}
+  .wrap:has(> .side) > .actions:has([data-act=adminOut]){display:none}
 }
 @media print{.side{display:none!important}}
 
@@ -2459,8 +2464,12 @@ function vAdminLogin(){
 /* --- 관리자: 메뉴. PC에서는 왼쪽에 세로로 붙고, 학생 상세(pcOnly)에서는 PC에서만 보인다 --- */
 function adminNav(pcOnly){
   const A=S.admin, waiting=A.students.filter(s=>s.approved===false);
-  return `<div class="side${pcOnly?' pc':''}"><div class="tabs" role="tablist" style="--n:7"><button role="tab" data-atab="stu" aria-selected="${S.adminTab==='stu'}">학생${waiting.length?`<span class="badge">${waiting.length}</span>`:''}</button><button role="tab" data-atab="qna" aria-selected="${S.adminTab==='qna'}">Q&A${A.qna.filter(q=>!q.answer).length?`<span class="badge">${A.qna.filter(q=>!q.answer).length}</span>`:''}</button><button role="tab" data-atab="schedule" aria-selected="${S.adminTab==='schedule'}">일정</button><button role="tab" data-atab="drill" aria-selected="${S.adminTab==='drill'}">드릴</button><button role="tab" data-atab="flash" aria-selected="${S.adminTab==='flash'}">카드</button><button role="tab" data-atab="hw" aria-selected="${S.adminTab==='hw'}">숙제</button><button role="tab" data-atab="lib" aria-selected="${S.adminTab==='lib'}">자료</button></div>${pvButton()}</div>`;
+  return `<div class="side${pcOnly?' pc':''}"><div class="tabs" role="tablist" style="--n:7"><button role="tab" data-atab="stu" aria-selected="${S.adminTab==='stu'}">학생${waiting.length?`<span class="badge">${waiting.length}</span>`:''}</button><button role="tab" data-atab="qna" aria-selected="${S.adminTab==='qna'}">Q&A${A.qna.filter(q=>!q.answer).length?`<span class="badge">${A.qna.filter(q=>!q.answer).length}</span>`:''}</button><button role="tab" data-atab="schedule" aria-selected="${S.adminTab==='schedule'}">일정</button><button role="tab" data-atab="drill" aria-selected="${S.adminTab==='drill'}">드릴</button><button role="tab" data-atab="flash" aria-selected="${S.adminTab==='flash'}">카드</button><button role="tab" data-atab="hw" aria-selected="${S.adminTab==='hw'}">숙제</button><button role="tab" data-atab="lib" aria-selected="${S.adminTab==='lib'}">자료</button></div>${pvButton()}${sideLinks()}</div>`;
 }
+const omodeBtn = () => `<button data-omode="${S.ownerMode?0:1}">${S.ownerMode?(isOwner()?'선생님 화면으로':'수업 관리로'):(isOwner()?'원장 화면으로':'내 시간표')}</button>`;
+const adminLinks = () => `${omodeBtn()}<button data-act="adminRefresh">새로고침</button>${(S.academies||[]).length>1||S.isAdmin?`<button data-act="switchAcademy">학원 바꾸기 · ${esc(S.academy?.name||'')}</button>`:''}<button data-act="adminOut">로그아웃</button>${themeLink()}`;
+// PC에서는 아래쪽 버튼 줄 대신 왼쪽 메뉴 밑에 둔다
+const sideLinks = () => `<div class="side-links">${adminLinks()}</div>`;
 const pvButton = () => DEMO ? '' : '<button class="pv-open" data-pv="open">학생 화면 미리보기</button>';
 /* --- 관리자: 학생 목록 --- */
 function vAdmin(){
@@ -2495,7 +2504,7 @@ function vAdmin(){
   <section style="display:flex;flex-direction:column;gap:8px"><span class="label">전체 학생이 자주 막히는 문제</span>
     <div class="rows">${agg.map((x,i)=>`<div class="row"><span class="mark x">${i+1}</span><span class="rq">${esc(x.c.tag)} · ${unitName(x.c.unit)}</span><span class="s">${x.pct}% 막힘</span></div>`).join('')||'<p class="lede" style="padding:12px 0">아직 기록이 없어요.</p>'}</div></section>`}
   <p class="note">현재 입장 코드: <span class="mono">${esc(A.entryCode)}</span>${DEMO?" · '예시' 표시가 붙은 학생은 화면 확인용 가짜 기록이에요.":''}</p>
-  <div class="actions"><div class="linkrow"><button data-act="adminRefresh">새로고침</button>${(S.academies||[]).length>1||S.isAdmin?`<button data-act="switchAcademy">학원 바꾸기 · ${esc(S.academy?.name||'')}</button>`:''}<button data-act="adminOut">로그아웃</button>${themeLink()}</div></div>`;
+  <div class="actions"><div class="linkrow">${adminLinks()}</div></div>`;
 }
 
 /* --- 관리자: 학생 상세 --- */
@@ -5400,7 +5409,7 @@ function vOwner(){
   if(O.status!=='ready') return `<div class="ask-box"><p class="lede">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p><button class="btn alt" data-ow="reload">다시 불러오기</button></div>`;
   const tab=S.otab||'stu';
   const msg=`${O.msg?`<p class="schedule-success" role="status">${esc(O.msg)}</p>`:''}${O.err?`<p class="err" role="alert">${esc(O.err)}</p>`:''}`;
-  return `<div class="side"><div class="tabs" role="tablist" style="--n:${OTABS.length}">${OTABS.map(([id,n])=>`<button role="tab" data-otab="${id}" aria-selected="${tab===id}">${n}</button>`).join('')}</div></div>
+  return `<div class="side"><div class="tabs" role="tablist" style="--n:${OTABS.length}">${OTABS.map(([id,n])=>`<button role="tab" data-otab="${id}" aria-selected="${tab===id}">${n}</button>`).join('')}</div>${sideLinks()}</div>
   ${msg}${tab==='groups'?vGroups():tab==='tt'?vOwnerTT():tab==='fee'?vOwnerFee():tab==='notice'?vOwnerNotice():tab==='acct'?vOwnerAcct():vOwnerStu()}`;
 }
 // 학생 정보
@@ -5524,12 +5533,11 @@ const vAdminBeforeOwner = vAdmin;
 vAdmin = () => {
   let base=vAdminBeforeOwner(); const mode=S.ownerMode;
   const toggle=S.ownerNote?`<p class="note" role="status">${esc(S.ownerNote)}</p>`:'';
-  const sw=`<button data-omode="${mode?0:1}">${mode?(isOwner()?'선생님 화면으로':'수업 관리로'):(isOwner()?'원장 화면으로':'내 시간표')}</button>`;
-  base=base.replace('<div class="linkrow"><button data-act="adminRefresh">', '<div class="linkrow">'+sw+'<button data-act="adminRefresh">');
   const cut=base.indexOf('<section class="stats"');
   if(!mode) return base.slice(0,cut)+toggle+base.slice(cut);
   const end=base.indexOf('<p class="note">현재 입장 코드');
-  return base.slice(0,cut)+toggle+(isOwner()?vOwner():vTeacherTT())+base.slice(end);
+  const body=isOwner()?vOwner():vTeacherTT();   // 불러오는 중이거나 탭이 없는 화면에도 왼쪽 메뉴 자리를 둔다
+  return base.slice(0,cut)+toggle+(body.includes('<div class="side">')?'':`<div class="side pc">${sideLinks()}</div>`)+body+base.slice(end);
 };
 function vTeacherTT(){
   const O=S.ow;
@@ -5559,7 +5567,7 @@ function bindOwner(){
   act('adminRefresh', ()=>{ S.ow=null; });
   act('logout', ()=>{ TT={owner:'',status:'idle'}; });
   act('adminOut', ()=>{ S.ow=null; S.ownerMode=false; });
-  q('[data-omode]').forEach(b=>b.onclick=()=>{ S.ownerMode=b.dataset.omode==='1'; render(); });
+  q('[data-omode]').forEach(b=>b.onclick=()=>{ S.ownerMode=b.dataset.omode==='1'; if(S.screen==='adminStudent'){ S.manage={}; S.qz=null; go('admin'); } else render(); });
   q('[data-otab]').forEach(b=>b.onclick=()=>{ S.otab=b.dataset.otab; S.ttEdit=null; S.owEdit=null; if(S.ow){ S.ow.msg=''; S.ow.err=''; } render(); });
   const O=S.ow; if(!O||O.status!=='ready'){ q('[data-ow=reload]').forEach(b=>b.onclick=owLoad); return; }
   const done=async(job,msg)=>{ O.err=''; try{ const extra=await job(); const d=await API.ownerData(S.owMonth); Object.assign(O,d,{msg:typeof extra==='string'&&extra?extra:msg}); try{ S.admin=await API.adminData(); CARDS=S.admin.cards; }catch(e){} }catch(e){ O.msg=''; O.err=e?.message==='demo'?'미리보기에서는 할 수 없어요.':e?.message==='no_user'?'그 이메일로 만든 계정이 없어요. 먼저 앱에서 계정을 만들어 주세요.':e?.message==='last_owner'?'원장이 한 명뿐이라 뺄 수 없어요.':e?.message==='dup_code'?'다른 학원이 쓰는 입장 코드예요.':'저장하지 못했어요. 인터넷 연결을 확인해 주세요.'; } render(); };
