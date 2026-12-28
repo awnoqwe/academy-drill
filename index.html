@@ -1567,6 +1567,7 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .lib-item .schedule-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lib-item a.btn{text-decoration:none;text-align:center}
 .lib-item h2,.lib-item p{overflow-wrap:anywhere}
+.lib-rd{font-size:14px}.lib-rd>summary{cursor:pointer;font-weight:700;padding:6px 0}.lib-rd ul{list-style:none;margin:0;padding:0}.lib-rd li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;padding:7px 0;border-top:1px solid var(--rule)}.lib-rd li small{color:var(--muted)}.lib-rd li span{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}.lib-rd .note{margin:6px 0 0}
 .lib-use{display:flex;flex-direction:column;gap:6px}
 .lib-file{cursor:pointer;text-align:center}
 .lib-file input{position:absolute;width:1px;height:1px;opacity:0}
@@ -4441,7 +4442,7 @@ function vPrivacy(){
     <p>${who}은 아페라 앱으로 학생의 개인정보를 처리하며, 「개인정보 보호법」에 따라 학생과 보호자의 개인정보를 보호합니다.</p>
     <section><h3>1. 처리하는 개인정보</h3><ul>
       <li>학생이 직접 입력: 이름, 전화번호(휴대폰이 없으면 보호자 번호), 학년, 만 14세 미만 여부(중학생)</li>
-      <li>앱을 쓰며 생기는 정보: 문제 풀이·카드 복습 기록, 숙제 완료 여부, Q&A 질문과 첨부 사진, 접속 시각</li>
+      <li>앱을 쓰며 생기는 정보: 문제 풀이·카드 복습 기록, 숙제 완료 여부, 자료를 받거나 연 기록, Q&A 질문과 첨부 사진, 접속 시각</li>
       <li>학원(원장·선생님)이 입력: 학교, 반, 보호자 전화번호, 학원비 납부 기록, 학생 메모</li>
       <li>알림을 허용한 경우: 기기의 알림 수신 주소</li></ul></section>
     <section><h3>2. 처리 목적</h3><p>학생 본인 확인, 학습 진도·기록 관리와 학부모 안내, 시험·숙제·학원 일정과 공지 전달, 학원비 안내. 이 목적 밖으로는 쓰지 않습니다.</p></section>
@@ -6503,9 +6504,15 @@ Object.assign(API, {
   async libAdmin(){
     if(DEMO){ const items=libDemo().mats.slice().sort((a,b)=>b.created-a.created); return {items, used:items.reduce((a,m)=>a+(m.size||0),0)}; }
     const aid=AID();
-    const [m,u]=await Promise.all([sb.from('materials').select('*').eq('academy_id',aid).order('created',{ascending:false}), sb.rpc('storage_used',{p_academy:aid})]);
+    const [m,u,r]=await Promise.all([sb.from('materials').select('*').eq('academy_id',aid).order('created',{ascending:false}), sb.rpc('storage_used',{p_academy:aid}), sb.rpc('material_reads_list',{p_academy:aid})]);
     if(m.error||u.error) throw m.error||u.error;
-    return {items:m.data.map(x=>({...x, created:Date.parse(x.created)})), used:+u.data||0};
+    return {items:m.data.map(x=>({...x, created:Date.parse(x.created)})), used:+u.data||0, reads:r.error?null:r.data||[]};   // 기록만 못 받으면 자료는 그대로 보여 준다
+  },
+  // 받거나 연 기록. 실패해도 학생이 자료를 보는 데는 지장이 없게 조용히 넘어간다
+  async libRead(m, how){
+    if(DEMO||PV) return;
+    for(let i=0;i<2;i++){ try{ const {error}=await sb.rpc('material_read',{p_token:S.scheduleToken, p_material:m.id, p_how:how}); if(!error) return;
+      if(!/session_expired/.test(error.message||'')||!await flRenew()) return; }catch(e){ return; } }
   },
   async libOpen(m){
     if(DEMO||m.kind==='link') return m.url;
@@ -6578,6 +6585,7 @@ async function dlStart(m){
     if(DL!==d) return;
     d.file=new File(parts, d.name, {type:'application/pdf'});
     if(m.size && d.file.size!==m.size) throw new Error('size');   // 중간에 끊긴 파일은 저장하지 않는다
+    API.libRead(m,'download');
     if(libIOS() && navigator.canShare?.({files:[d.file]})){ d.st='save'; dlDraw(); } else dlPut(d);
   }catch(e){ if(DL===d){ d.st='fail'; dlDraw(); } }
   finally{ clearTimeout(quiet); }
@@ -6637,7 +6645,7 @@ const libKind = m => m.kind==='file' ? 'PDF · '+libSize(m.size) : libVideo(m.ur
 const libDlAttr = m => `data-libgo data-libdl="${esc(m.id)}" href="${esc(libDown(m))}" download="${esc(m.file_name||m.title+'.pdf')}"`;
 const libRow = (g,x) => { const m=x.m, u=libUrl(m.url), txt=`${libCover(g,x)}<span><b>${esc(x.name)}</b><small>${u?libKind(m):'지금은 열 수 없는 파일이에요. 선생님께 말해 주세요.'}</small>${m.memo?`<small>${esc(m.memo)}</small>`:''}</span>`;
   if(!u) return `<div class="lib-row"><div class="lib-go">${txt}</div></div>`;
-  const go=`data-libgo target="_blank" rel="noopener noreferrer" href="${esc(u)}"`;
+  const go=`data-libgo data-libop="${esc(m.id)}" target="_blank" rel="noopener noreferrer" href="${esc(u)}"`;
   return `<div class="lib-row"><a class="lib-go" ${go}>${txt}</a>${m.kind==='file'?`<a class="lib-dn" ${libDlAttr(m)} aria-label="${esc(x.name)} 다운로드">${LIB_DN}</a>`:`<a class="lib-dn" ${go} aria-label="${esc(x.name)} 열기">${LIB_GO}</a>`}</div>`; };
 function vLib(){
   if(LIB.owner!==S.me.id||LIB.status==='idle'||LIB.status==='loading') return '<p class="lede" style="padding:14px 0">자료를 불러오는 중…</p>';
@@ -6648,9 +6656,20 @@ function vLib(){
   ${foot}`;
 }
 /* --- 선생님 --- */
+// 자료마다 받은 학생·열어 본 학생·아직 안 본 학생. 이름은 선생님 화면이 이미 갖고 있는 학생 목록에서 찾는다
+function libReads(m){
+  const A=S.la; if(!A.reads) return '';
+  const at=t=>{ const d=new Date(t); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+  const byId=new Map(S.admin.students.map(s=>[s.id,s])), rs=A.reads.filter(r=>r.material_id===m.id&&byId.has(r.student_id)), saw=new Set(rs.map(r=>r.student_id));
+  const left=S.admin.students.filter(s=>s.approved!==false&&m.grades.includes(s.grade)&&!saw.has(s.id)).sort((a,b)=>a.nick.localeCompare(b.nick,'ko'));
+  const dl=rs.filter(r=>r.dl_n).length, op=rs.filter(r=>r.open_n).length, times=(w,n,t)=>n?`${w} ${at(t)}${n>1?` (${n}번)`:''}`:'';
+  return `<details class="lib-rd" data-lard="${esc(m.id)}" ${A.rd?.has(m.id)?'open':''}><summary>${m.kind==='file'?`받은 학생 ${dl}명 · `:''}열어 본 학생 ${op}명 · 안 본 학생 ${left.length}명</summary>
+    ${rs.length?`<ul>${rs.map(r=>{ const s=byId.get(r.student_id); return `<li><b>${esc(s.nick)}</b> <small>${esc(s.grade)}</small><span>${[times('받음',r.dl_n,r.dl_at), times('열어 봄',r.open_n,r.open_at)].filter(Boolean).join(' · ')}</span></li>`; }).join('')}</ul>`:'<p class="note">아직 받거나 연 학생이 없어요.</p>'}
+    ${left.length?`<p class="note"><b>안 본 학생</b> ${left.map(s=>esc(s.nick)).join(', ')}</p>`:''}</details>`;
+}
 async function libAdminLoad(keep={}){
   const aid=AID(); S.la={aid, status:'loading', d:S.la?.aid===aid&&S.la.d||libDraft()}; render();
-  let next; try{ const r=await API.libAdmin(); next={status:'ready', items:r.items, used:r.used, msg:'', err:'', lerr:'', del:null, busy:false, ...keep}; }catch(e){ next={status:'error'}; }
+  let next; try{ const r=await API.libAdmin(); next={status:'ready', items:r.items, used:r.used, reads:r.reads||null, msg:'', err:'', lerr:'', del:null, busy:false, ...keep}; }catch(e){ next={status:'error'}; }
   if(!S.la || S.la.aid!==aid) return;
   Object.assign(S.la, next); render();
 }
@@ -6675,6 +6694,7 @@ function vAdminLib(){
   <section style="display:flex;flex-direction:column;gap:8px"><span class="label">올린 자료 ${A.items.length}개</span>${A.lerr?`<p class="err" role="alert">${esc(A.lerr)}</p>`:''}
   ${A.items.length?`<div class="posts">${A.items.map(m=>`<article class="post lib-item"><div class="who"><span><b>${esc(m.title)}</b></span><span>${fmtDate(m.created)}</span></div>
     ${m.memo?`<p style="margin:0">${esc(m.memo)}</p>`:''}<span class="ref">${flGradesLabel(m.grades)} · ${m.kind==='file'?'PDF '+libSize(m.size):libVideo(m.url)?'영상':'링크'}</span>
+    ${libReads(m)}
     <div class="schedule-btns">${A.del===m.id?`<span class="selnote">이 자료를 지울까요? 되돌릴 수 없어요.</span><button class="linkbtn danger" data-ladel="${esc(m.id)}">지우기</button><button class="linkbtn" data-la="cancel">취소</button>`
       :`<button class="linkbtn" data-laopen="${esc(m.id)}">열어 보기</button><button class="linkbtn danger" data-laask="${esc(m.id)}">지우기</button>`}</div></article>`).join('')}</div>`:'<p class="lede" style="padding:14px 0">아직 올린 자료가 없어요.</p>'}</section>`;
 }
@@ -6689,7 +6709,8 @@ function bindLib(){
     q('[data-lib=reload]').forEach(b=>b.onclick=()=>libLoad());
     // 임시 링크가 만료됐으면 새로 받은 뒤 다시 누르게 한다
     q('[data-libgo]').forEach(a=>a.addEventListener('click',e=>{ if(libStale()){ e.preventDefault(); libLoad('자료를 새로 불러왔어요. 다시 눌러 주세요.'); return; }
-      const m=a.dataset.libdl&&LIB.items.find(x=>x.id===a.dataset.libdl); if(m&&window.AbortController&&window.File){ e.preventDefault(); dlStart(m); } }));
+      const op=a.dataset.libop&&LIB.items.find(x=>x.id===a.dataset.libop); if(op) API.libRead(op,'open');
+      const m=a.dataset.libdl&&LIB.items.find(x=>x.id===a.dataset.libdl); if(m&&window.AbortController&&window.File){ e.preventDefault(); dlStart(m); } else if(m) API.libRead(m,'download'); }));
     return;
   }
   if(!(S.screen==='admin'&&S.adminTab==='lib'&&S.admin&&!S.ownerMode)) return;
@@ -6697,6 +6718,7 @@ function bindLib(){
   const A=S.la, d=A.d;
   q('[data-la]').forEach(b=>b.onclick=()=>{ const k=b.dataset.la; if(k==='reload') return libAdminLoad(); if(k==='cancel') A.del=null; if(k==='grades') d.grades=d.grades.length===GRADES.length?[]:[...GRADES]; render(); });
   q('[data-lakind]').forEach(b=>b.onclick=()=>{ d.kind=b.dataset.lakind; A.err=''; render(); });
+  q('[data-lard]>summary').forEach(x=>x.onclick=()=>{ const d=x.parentElement, o=A.rd ||= new Set(); d.open?o.delete(d.dataset.lard):o.add(d.dataset.lard); });
   q('[data-laask]').forEach(b=>b.onclick=()=>{ A.del=b.dataset.laask; render(); });
   q('[data-laopen]').forEach(b=>b.onclick=async()=>{ const m=A.items.find(x=>x.id===b.dataset.laopen), w=window.open('','_blank'); if(w) w.opener=null;
     try{ const u=libUrl(await API.libOpen(m)); if(!u) throw 0; if(w) w.location.href=u; else location.href=u; }catch(e){ w?.close(); A.msg=''; A.lerr='자료를 열지 못했어요. 잠시 뒤 다시 해 주세요.'; render(); } });
