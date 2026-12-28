@@ -1655,6 +1655,7 @@ kbd{font:700 12px var(--f-body);border:1px solid var(--rule-strong);border-botto
 .side{display:flex;flex-direction:column;gap:12px}
 .side.pc,.side-links{display:none}
 #plan{position:fixed;inset:0;z-index:900;background:var(--paper)}
+#backHint{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:950;margin:0;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}
 #plan iframe{display:block;width:100%;height:100%;border:0}
 #plan p{margin:0;padding:24px;color:var(--ink)}
 /* 드릴 읽기: 상황 설명 · 그림 · 보기 · 단서를 간격과 색으로 나눈다 */
@@ -7133,6 +7134,62 @@ window.PLAN={
 };
 document.addEventListener('click',e=>{ if(e.target.closest?.('[data-plan=open]')) PLAN.open(); });
 sb?.auth.onAuthStateChange(ev=>{ if(ev==='SIGNED_OUT') PLAN.close(); });
+}
+/* ===== 휴대폰 뒤로가기 =====
+   앱은 주소가 하나라서, 그냥 두면 뒤로가기 한 번에 앱이 꺼진다. 화면이 깊어질 때마다 방문 기록을 한 칸씩 쌓아 두고,
+   뒤로가기가 오면 화면에 있는 '← 뒤로'·'닫기' 버튼을 대신 누른다. 첫 화면에서는 한 번 더 눌러야 꺼진다.
+   안드로이드 크롬은 손으로 누르지 않고 쌓은 기록을 건너뛰므로, 화면을 한 번이라도 누른 뒤에만 쌓는다. */
+{
+let have=+history.state?.d||0, jump=false, touched=false, tid=0;
+if('scrollRestoration' in history) history.scrollRestoration='manual';
+const q=x=>app.querySelector(x), press=x=>{ const b=q(x); b?.click(); return !!b; };
+const EDIT='[data-ow=closeEdit],[data-dr=formclose],[data-fa=cancelEdit]';
+const tabUp=()=>S.screen==='home'&&S.me ? !['today','home'].includes(S.tab) : S.screen==='admin'&&S.admin ? !!q('[role=tab][data-atab]:not([data-atab=stu])[aria-selected=true],[role=tab][data-otab]:not([data-otab=stu])[aria-selected=true]') : false;
+// 지금 화면에서 첫 화면까지 뒤로가기를 몇 번 받아야 하나. 넉넉해도 괜찮다(남는 칸은 꺼질 때 한꺼번에 건너뛴다)
+function depth(){
+  let n={drill:3, result:2, flash:2, adminStudent:2, privacy:2, join:1, adminLogin:1, parentLogin:1, quiz:1+(MQ.i||0)}[S.screen]||0;
+  if(document.querySelector('.lightbox')) n++;
+  if(document.getElementById('plan')) n+=2;
+  if(q('.sheet-back')) n++; if(q(EDIT)) n++; if(S.pick) n++; if(S.qz) n+=2; if(PV) n++;
+  if(tabUp()) n+=1+(S.screen==='admin'&&q('.quit')?1:0);
+  return n;
+}
+function fill(){ if(!touched||jump) return; for(const need=depth()+1; have<need;) history.pushState({d:++have},''); }
+// 한 단계 뒤로. 첫 화면이면 false
+function back(){
+  const box=document.querySelector('.lightbox'); if(box){ box.click(); return true; }
+  const plan=document.getElementById('plan');
+  if(plan){ const w=plan.querySelector('iframe')?.contentDocument, d=[...(w?.querySelectorAll('dialog[open]')||[])].at(-1);
+    if(d) d.close(); else (w?.getElementById('exit')||plan.querySelector('button'))?.click(); if(!w&&!plan.querySelector('button')) PLAN.close(); return true; }
+  if(press('.sheet-back')) return true;
+  if(q(EDIT)){ if(confirm('쓰던 내용이 있으면 사라져요. 닫을까요?')) press(EDIT); return true; }
+  if(S.pick&&press('[data-pick-act=off]')) return true;
+  if(S.screen==='quiz'&&press('[data-mq=prev]')) return true;
+  if(S.qz?.mode==='solve'&&S.qz.i>0&&!confirm('풀던 쪽지 시험을 그만둘까요?')) return true;
+  if(press('.quit')) return true;
+  if(S.screen==='result') return press('[data-act=home]');
+  if(S.screen==='join') return press('[data-act=joinBack]');
+  if(S.signupMode&&press('[data-act=signupBack]')) return true;
+  if(S.screen==='adminLogin'||S.screen==='parentLogin'){ go('entry'); return true; }
+  if(tabUp()){ if(S.screen==='home'){ S.tab='today'; S.toast=''; render(); } else if(!press('[data-otab=stu]')) press('[data-atab=stu]'); window.scrollTo(0,0); return true; }
+  if(PV){ pvClose(); return true; }
+  return false;
+}
+function hint(){
+  document.getElementById('backHint')?.remove(); clearTimeout(tid);
+  const el=document.createElement('p'); el.id='backHint'; el.setAttribute('role','status'); el.textContent='한 번 더 누르면 앱이 꺼져요'; document.body.append(el); tid=setTimeout(()=>el.remove(),2500);
+}
+addEventListener('popstate', e=>{
+  const d=+e.state?.d||0, fwd=d>have; have=d;
+  if(jump){ jump=false; return; }
+  if(fwd) return;   // PC의 앞으로 가기
+  if(back()){ setTimeout(fill,0); return; }
+  hint(); if(have>0){ jump=true; history.go(-have); }   // 남은 칸을 비워 다음 뒤로가기에 바로 꺼지게 한다
+});
+const later=()=>{ touched=true; setTimeout(fill,0); };
+document.addEventListener('click', later, true);
+const renderBeforeBack=render;
+render=function(){ renderBeforeBack(); queueMicrotask(fill); };
 }
 </script>
 
