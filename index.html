@@ -18,7 +18,7 @@ document.querySelector('link[rel=manifest]').href=p+'manifest.webmanifest';docum
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2">
 <title>아페라</title>
-<script>if(SOLO)document.title=SOLO</script>
+<script>if(SOLO){document.title=SOLO;document.querySelector('link[rel=icon][type="image/svg+xml"]').remove();var ic=document.querySelector('link[rel=icon]');ic.removeAttribute('sizes');ic.href='icons/'+(ME_APP?'me':'plan')+'/icon-192.png'}</script>
 <script>try{var L=JSON.parse(localStorage.getItem('academy-drill-v3'))||{},t={paper:'light',ink:'dark'}[L.theme]||L.theme;document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');document.documentElement.setAttribute('data-accent',L.accent||'blue');if(L.fs==='l'||L.fs==='xl')document.documentElement.setAttribute('data-fs',L.fs)}catch(e){}</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
