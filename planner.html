@@ -139,7 +139,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border
 .b.lnk strong::after{content:" ✓";font-weight:700;color:var(--bar)}
 .b.lost strong::after{content:" !";color:var(--red)}
 .me #s1,.me #bring,.me #ed .seg,.me #lk,.me #ls,.me #lp,.me #see,.me #tint{display:none}
-.me #exit{order:9}
+.solo #exit{order:9}
+.b.p1{border-end-start-radius:0;border-end-end-radius:0;border-bottom:0}.b.p2{border-start-start-radius:0;border-start-end-radius:0}.b.p1 i{display:none}
 </style>
 </head>
 <body>
@@ -196,11 +197,17 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border
 const $=i=>document.getElementById(i),C='2563eb dc2626 15803d facc15 7c3aed f97316 22d3ee ec4899 a3e635 92400e 0f766e c4b5fd a21caf 7dd3fc fda4af 1e3a8a 6ee7b7 881337 94a3b8 4d7c0f fdba74 e5e7eb 818cf8 475569'.split(' '),WHITE=[0,1,2,4,9,10,12,15,17,19,23],N=C.length,paint=c=>`--c:#${C[c]};--t:${WHITE.includes(c)?'#fff':'#14131a'}`,D='월화수목금토일';
 /* 개인용 앱: 분류마다 색이 정해져 있고, 하루 24시간을 다 보여 준다 */
 const ME=parent!==self&&parent.PLAN?.me===true,CATS={공부:0,개발:4,운동:5,약속:7,휴식:6,기타:18},key=v=>ME?v.s:v.n;
-const H0=ME?0:480,H1=1440,STEP=10;
+/* 따로 설치하는 앱(내 스케줄·강사 일정)이면 그 이름. 아페라로 돌아갈 곳이 없으니 '← 아페라' 대신 로그아웃을 둔다 */
+const SOLO=parent!==self&&parent.PLAN?.solo||'';
+const H0=ME?0:480,H1=1440,STEP=10,MX=ME?720:480;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const p2=n=>String(n).padStart(2,'0'),hm=m=>p2(m/60|0)+':'+p2(m%60);
 const ds=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const plus=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const move=(k,n)=>ds(plus(at(k),n));
+/* 개인용 앱은 자정을 넘길 수 있다. 문서는 하나(t+len이 24시를 넘음)이고, 화면에서만 그날 조각(part 1)과 다음 날 조각(part 2)으로 나눈다 */
+const split=v=>{const e=v.t+v.len,all=[v.t,v.len];return e>H1?[{...v,len:H1-v.t,all,part:1},{...v,d:move(v.d,1),t:H0,len:e-H1,all,part:2}]:[v]};
+const lastT=v=>ME?H1-STEP:H1-v.len,until=m=>hm(m>H1?m-H1:m),when=v=>{const[t,l]=v.all||[v.t,v.len];return hm(t)+'–'+until(t+l)};
 const monday=d=>plus(d,-((d.getDay()+6)%7));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),snap=v=>Math.round(v/STEP)*STEP;
 let seq=0;const newId=()=>'b'+Date.now().toString(36)+(1296+seq++%40000).toString(36).padStart(4,'0')+Math.random().toString(36).slice(2,7);
@@ -209,9 +216,9 @@ const jobs=new Map;
 let hide;const say=t=>{$('msg').textContent=t;clearTimeout(hide);if(ready&&!$('msg').dataset.err)hide=setTimeout(()=>$('msg').textContent='',4000)};
 
 /* 저장된 값은 형식을 확인하고 쓴다 */
-const day=/^\d{4}-\d\d-\d\d$/,clean=x=>{const l=clamp(Number(x.len)||60,10,480),d=/^\d{4}-\d\d-\d\d$/.test(x.d)?x.d:'';
+const day=/^\d{4}-\d\d-\d\d$/,clean=x=>{const l=clamp(Number(x.len)||60,10,MX),d=/^\d{4}-\d\d-\d\d$/.test(x.d)?x.d:'';
   const s=ME&&!(x.s in CATS)?'기타':String(x.s??'');
-  return{n:String(x.n??''),s,m:String(x.m??''),c:ME?CATS[s]:clamp(Number(x.c)|0,0,N-1),d,t:clamp(Number(x.t)||H0,H0,H1-l),len:l,k:x.k===1?1:0,r:x.r===true,g:x.r===true?String(x.g??''):'',u:day.test(x.u)?x.u:'',x:Array.isArray(x.x)?x.x.filter(y=>day.test(y)):[],
+  return{n:String(x.n??''),s,m:String(x.m??''),c:ME?CATS[s]:clamp(Number(x.c)|0,0,N-1),d,t:clamp(Number(x.t)||H0,H0,lastT({len:l})),len:l,k:x.k===1?1:0,r:x.r===true,g:x.r===true?String(x.g??''):'',u:day.test(x.u)?x.u:'',x:Array.isArray(x.x)?x.x.filter(y=>day.test(y)):[],
     w:String(x.w??'').slice(0,40),p:String(x.p??'').slice(0,200),sid:x.k!==1&&/^[0-9a-f-]{36}$/.test(x.sid)?x.sid:'',
     /* 정규 수업을 듣는 학생들: 쉼표로 이어 쓴다 */
     sids:x.k===1?[...new Set(String(x.sids??'').split(',').filter(i=>/^[0-9a-f-]{36}$/.test(i)))].sort().slice(0,300).join(','):''}};
@@ -226,9 +233,10 @@ const AP='--c:#15803d;--t:#fff',tint=(v,m)=>v.ap?(v.c>=0?paint(v.c):AP):paint(m.
 let taught=[],hue=new Map;const teach=k=>taught.map(x=>x[1]).filter(v=>v.r?runs(v,k):v.d===k).map(v=>({...v,c:hue.get(v.n),s:[v.s,v.k?'':'보충'].filter(Boolean).join(' ')}));
 const lessons=k=>[...(db?.day(k)||[]),...teach(k)].map((x,i)=>{const t=clamp(x.t,H0,H1-10);return['ap:'+k+':'+i,{n:x.n,s:x.s,m:x.m,w:x.w||'',c:x.c,d:k,t,len:clamp(x.t+x.len,t+10,H1)-t,k:1,ap:true}]});
 const at=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
-const gap=(a,b)=>Math.round((at(b)-at(a))/864e5),move=(k,n)=>ds(plus(at(k),n));
+const gap=(a,b)=>Math.round((at(b)-at(a))/864e5);
 const runs=(v,k)=>k>=v.d&&(!v.u||k<=v.u)&&!v.x.includes(k)&&gap(v.d,k)%7===0;
-function on(k){const o=[];for(const[id,v]of items)if(shown[v.k]){if(!v.r){if(v.d===k)o.push([id,v])}else if(runs(v,k))o.push([id+'@'+k,{...v,d:k}])}return shown[2]?[...o,...lessons(k)]:o}
+function on(k){const o=mine(k).map(([i,v])=>[i,split(v)[0]]);if(ME)for(const[i,v]of mine(move(k,-1))){const q=split(v)[1];if(q)o.push([i,q])}return shown[2]?[...o,...lessons(k)]:o}
+function mine(k){const o=[];for(const[id,v]of items)if(shown[v.k]){if(!v.r){if(v.d===k)o.push([id,v])}else if(runs(v,k))o.push([id+'@'+k,{...v,d:k}])}return o}
 function get(o){if(!o)return;const[id,k]=o.split('@'),v=items.get(id);return v&&(k?(v.r&&runs(v,k)?{...v,d:k}:undefined):v)}
 function recolour(L,v){if(ME)return L;const s=new Set(L.map(x=>x[0]));return[...L.map(([i,w])=>[i,w&&w.n===v.n?{...w,c:v.c}:w]),...[...items].filter(([i,w])=>!s.has(i)&&w.n===v.n&&w.c!==v.c).map(([i,w])=>[i,{...w,c:v.c}])]}
 let answer=null,sel=new Set;
@@ -285,7 +293,7 @@ function hues(I){const m=new Map,u=new Set,a=[...I].sort((x,y)=>x[0]<y[0]?-1:1).
   for(const v of a)if(!m.has(v.n))m.set(v.n,free(m));return m}
 const colour=n=>{const m=colours();return m.get(n)??free(m)};
 
-function inner(v){const s=v.s?`<em>${esc(v.s)}</em>`:"",a=v.d?`<span><u>${hm(v.t)}</u><u class="e">–${hm(v.t+v.len)}</u></span>`:`<span>${v.len}분</span>`;
+function inner(v){const s=v.s?`<em>${esc(v.s)}</em>`:"",a=v.d?`<span><u>${when(v).slice(0,5)}</u><u class="e">${when(v).slice(5)}</u></span>`:`<span>${v.len}분</span>`;
   return`<strong>${esc(v.n)}</strong>${v.d&&v.len<60?a+s:s+a}${v.w?`<span class="m">${esc(v.w)}</span>`:''}${v.m?`<span class="m">${esc(v.m)}</span>`:''}`}
 function lanes(a){a.sort((x,y)=>x[1].t-y[1].t||y[1].len-x[1].len);let g=[],end=0;const out=[];
   const flush=()=>{const n=Math.max(0,...g.map(x=>x.k))+1;g.forEach(x=>out.push({...x,n}));g=[]};
@@ -297,14 +305,14 @@ function render(){
   if(drag){late=true;return}
   const f=document.activeElement?.dataset?.id,td=ds(new Date),now=new Date,nm=now.getHours()*60+now.getMinutes(),last=plus(wk,6);
   $('range').textContent=`${wk.getMonth()+1}월 ${wk.getDate()}일 – ${last.getMonth()+1}월 ${last.getDate()}일`;
-  sel=new Set([...sel].filter(o=>{const v=get(o);return v&&shown[v.k]&&v.d>=ds(wk)&&v.d<=ds(last)}));shut();
+  sel=new Set([...sel].filter(o=>{const v=get(o);return v&&shown[v.k]&&v.d>=ds(ME?plus(wk,-1):wk)&&v.d<=ds(last)}));shut();
   const cols=[],cm=colours();let h='<div class="hd c"></div>',b='<div class="ax">';
   for(let m=H0;m<=H1;m+=60)b+=`<span style="top:calc(var(--h)*${(m-H0)/60})">${hm(m)}</span>`;
   b+='</div>';
   for(let i=0;i<7;i++){const d=plus(wk,i),k=ds(d),L=lanes(on(k)),most=Math.max(1,...L.map(x=>x.n));cols.push(L.length?[Math.max(108,most*(L.some(x=>x.n>1&&x.v.len<60)?96:74)),Math.max(1,most*.9)]:[70,.6]);
     h+=`<div class="hd${k===td?' now':''}${i===5?' sat':i===6?' sun':''}">${D[i]}<b>${d.getDate()}</b></div>`;
     b+=`<div class="col" data-d="${k}">`+L.map(({id,v,k,n,bad})=>
-      `<div class="b${v.k?' reg':''}${v.ap?' ap':''}${tie(v)==='ok'?' lnk':tie(v)?' lost':''}${v.r?' rep':''}${sel.has(id)?' sel':''}${bad?' bad':''}${v.len<40?' short':v.len<60?' mid':''}" role="button" tabindex="0" data-id="${esc(id)}" title="${esc(v.n)} ${KN[v.k]}${v.r?' 매주':''} ${hm(v.t)}–${hm(v.t+v.len)}${bad?(ME?' · 수업과 겹쳐요':' · 같은 이름의 일정이 겹쳐요'):''}${v.ap?' · 아페라에서 가져온 수업':''}${TIE[tie(v)]||''}" style="${tint(v,cm)};${pos(v.t,v.len)}left:calc(${k/n*100}% + 2px);width:calc(${100/n}% - 5px)">${inner(v)}<i></i></div>`).join('')
+      `<div class="b${v.k?' reg':''}${v.ap?' ap':''}${tie(v)==='ok'?' lnk':tie(v)?' lost':''}${v.r?' rep':''}${sel.has(id)?' sel':''}${v.part?' p'+v.part:''}${bad?' bad':''}${v.len<40?' short':v.len<60?' mid':''}" role="button" tabindex="0" data-id="${esc(id)}" title="${esc(v.n)} ${KN[v.k]}${v.r?' 매주':''} ${when(v)}${bad?(ME?' · 수업과 겹쳐요':' · 같은 이름의 일정이 겹쳐요'):''}${v.ap?' · 아페라에서 가져온 수업':''}${TIE[tie(v)]||''}" style="${tint(v,cm)};${pos(v.t,v.len)}left:calc(${k/n*100}% + 2px);width:calc(${100/n}% - 5px)">${inner(v)}<i></i></div>`).join('')
       +(k===td&&nm>=H0?`<div class="nowl" style="top:calc(var(--h)*${(nm-H0)/60})"></div>`:'')+'</div>'}
   $('grid').style.gridTemplateColumns='52px '+cols.map(([a,f])=>`minmax(${a}px,${f}fr)`).join(' ');$('grid').style.minWidth=52+cols.reduce((s,x)=>s+x[0],0)+'px';$('grid').innerHTML=h+b;
   $('undo').disabled=!undo.length;for(const i of[0,1])$('s'+i).setAttribute('aria-pressed',shown[i]);
@@ -319,8 +327,8 @@ const blank=(col,y)=>({n:'',s:'',m:'',c:4,d:col.dataset.d,t:clamp(Math.floor(min
 /* 묶음을 함께 옮긴다. 이 주와 하루 범위를 벗어나지 않는 만큼만 */
 function shift(A,dd,dt){
   const a=ds(wk),q=A.map(([,v])=>gap(a,v.d));
-  dd=clamp(dd,-Math.min(...q),6-Math.max(...q));
-  dt=clamp(dt,Math.max(...A.map(([,v])=>H0-v.t)),Math.min(...A.map(([,v])=>H1-v.len-v.t)));
+  dd=clamp(dd,Math.min(0,-Math.min(...q)),6-Math.max(...q));
+  dt=clamp(dt,Math.max(...A.map(([,v])=>H0-v.t)),Math.min(...A.map(([,v])=>lastT(v)-v.t)));
   return dd||dt?A.map(([o,v])=>[o,{...v,d:move(v.d,dd),t:v.t+dt}]):[];
 }
 const picks=()=>[...sel].map(o=>[o,get(o)]).filter(x=>x[1]);
@@ -332,16 +340,23 @@ addEventListener('pointerdown',e=>{
   if(el){const id=el.dataset.id,v=get(id);if(!v)return;
     if(add){sel.has(id)?sel.delete(id):sel.add(id);return mark()}
     const r=el.getBoundingClientRect(),mode=e.target.tagName==='I'?'size':'move';
-    drag={mode,id,v,el,col,grab:(e.clientY-r.top)/r.height*v.len,group:mode==='move'&&sel.has(id)&&sel.size>1?picks():null}
+    const tail=el.classList.contains('p2');
+    drag={mode,id,v,el,col,tail,grab:(e.clientY-r.top)/r.height*split(v)[tail?1:0].len+(tail?H1-v.t:0),group:mode==='move'&&sel.has(id)&&sel.size>1?picks():null}
   }else if(col&&e.pointerType!=='touch'){
     const w=$('wrap'),r=w.getBoundingClientRect();
     drag={mode:'box',col,base:new Set(add?sel:[]),old:new Set(sel),add,bx:e.clientX-r.left+w.scrollLeft,by:e.clientY-r.top+w.scrollTop}}
   if(drag)Object.assign(drag,{touch:e.pointerType==='touch',pid:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,pres:[]});
 });
-function ghost(v,to,col){
-  const p=document.createElement('div');p.innerHTML=inner(to||v);
-  if(col){p.className='b pre'+(v.k?' reg':'')+(to.len<40?' short':to.len<60?' mid':'');p.style.cssText=`${paint(colour(key(v)))};${pos(to.t,to.len)}left:2px;right:3px`;col.append(p)}
-  else{p.className='b'+(v.k?' reg':'');p.id='fly';p.style.cssText=`${paint(colour(key(v)))};left:${drag.x+8}px;top:${drag.y+8}px`;document.body.append(p)}
+function ghost(v,to){
+  if(to){for(const q of split(to))piece(q);return}
+  const p=document.createElement('div');p.innerHTML=inner(v);
+  p.className='b'+(v.k?' reg':'');p.id='fly';p.style.cssText=`${paint(colour(key(v)))};left:${drag.x+8}px;top:${drag.y+8}px`;document.body.append(p);
+  drag.pres.push(p);
+}
+function piece(to){
+  const v=to,col=document.querySelector(`.col[data-d="${to.d}"]`);if(!col)return;
+  const p=document.createElement('div');p.innerHTML=inner(to);
+  p.className='b pre'+(v.k?' reg':'')+(to.len<40?' short':to.len<60?' mid':'');p.style.cssText=`${paint(colour(key(v)))};${pos(to.t,to.len)}left:2px;right:3px`;col.append(p);
   drag.pres.push(p);
 }
 function follow(){
@@ -359,13 +374,13 @@ function follow(){
   let col=g.col,to=null;
   if(g.mode==='move')col=inside(r,x,y)?[...document.querySelectorAll('.col')].find(c=>{const q=c.getBoundingClientRect();return x>=q.left&&x<q.right}):null;
   if(col){const m=minAt(col,y);
-    if(g.mode==='move')to={...v,d:col.dataset.d,t:clamp(snap(m-g.grab),H0,H1-v.len)};
-    else to={...v,len:clamp(snap(m-v.t),STEP,Math.min(480,H1-v.t))}}
+    if(g.mode==='move'){let t=snap(m-g.grab),d=col.dataset.d;if(g.tail&&t<H0){t+=H1;d=move(d,-1)}to={...v,d,t:clamp(t,H0,lastT(v))}}
+    else to={...v,len:clamp(snap(m+(g.tail?H1:0)-v.t),STEP,g.tail?MX:Math.min(MX,H1-v.t))}}
   g.to=null;
   if(!to)return ghost(v);
   if(g.group){g.to=shift(g.group,gap(v.d,to.d),to.t-v.t);
-    for(const[,w]of g.to.length?g.to:g.group)ghost(w,w,document.querySelector(`.col[data-d="${w.d}"]`))}
-  else{g.to=to.d!==v.d||to.t!==v.t||to.len!==v.len?[[g.id,to]]:[];ghost(v,to,col)}
+    for(const[,w]of g.to.length?g.to:g.group)ghost(w,w)}
+  else{g.to=to.d!==v.d||to.t!==v.t||to.len!==v.len?[[g.id,to]]:[];ghost(v,to)}
 }
 function tick(){
   if(!drag?.on)return;
@@ -455,7 +470,7 @@ document.documentElement.addEventListener('pointerleave',()=>mouse=null);
 function paste(){
   if(!ready||!clip.length)return;
   const a=ds(wk),col=mouse&&document.elementFromPoint(...mouse)?.closest('.col'),d0=clip.map(v=>v.d).sort()[0],t0=Math.min(...clip.map(v=>v.t));
-  const wide=Math.max(...clip.map(v=>gap(d0,v.d))),end=Math.max(...clip.map(v=>v.t+v.len));
+  const wide=Math.max(...clip.map(v=>gap(d0,v.d))),end=H1-Math.min(...clip.map(v=>lastT(v)-v.t));
   const i=clamp(col?gap(a,col.dataset.d):dow(d0),0,6-wide),dt=clamp(col?blank(col,mouse[1]).t-t0:0,H0-t0,H1-end);
   const make=(j,m)=>clip.map(v=>({...v,d:move(a,j+gap(d0,v.d)),t:v.t+m}));
   /* 같은 이름의 일정과 겹치면 바로 다음 빈 시간, 없으면 다음 요일로 */
@@ -469,8 +484,9 @@ function paste(){
 }
 
 /* 수정 창 */
-if(ME){document.documentElement.classList.add('me');document.documentElement.style.setProperty('--rows',(H1-H0)/60);document.title='내 스케줄';document.querySelector('h1').textContent='내 스케줄';
-  $('exit').textContent='로그아웃';$('exit').removeAttribute('aria-label');$('s0').textContent='개인';$('s0').title='개인 일정 보이기/숨기기';$('s2').textContent='수업';$('s2').title='아페라에서 가져온 수업 보이기/숨기기';
+if(SOLO){document.documentElement.classList.add('solo');document.title=SOLO;document.querySelector('h1').textContent=SOLO;$('exit').textContent='로그아웃';$('exit').removeAttribute('aria-label')}
+if(ME){document.documentElement.classList.add('me');document.documentElement.style.setProperty('--rows',(H1-H0)/60);
+  $('s0').textContent='개인';$('s0').title='개인 일정 보이기/숨기기';$('s2').textContent='수업';$('s2').title='아페라에서 가져온 수업 보이기/숨기기';
   $('fsl').textContent='분류';const s=document.createElement('select');s.id='fs';s.append(...Object.keys(CATS).map(c=>new Option(c,c)));$('fs').replaceWith(s);$('fw').placeholder='예: 스터디카페';$('fm').previousElementSibling?.remove();$('ft').min=hm(H0)}
 let lastCat='공부';
 $('sw').innerHTML=Array.from({length:N},(_,i)=>`<input type="radio" name="c" value="${i}" id="c${i}" aria-label="색 ${i+1}" style="${paint(i)}">`).join('');
@@ -483,15 +499,17 @@ const picked7=()=>W7.filter(i=>$('dc'+i).checked);
 /* 시작을 바꾸면 끝도 같은 길이로 따라간다. 끝의 오전 12:00은 자정(24:00)으로 본다 */
 const durs={};
 const mins=i=>{const x=$(i).value;if(!x)return NaN;const[a,b]=x.split(':').map(Number);return a*60+b||(i[1]==='e'?1440:0)};
-function span(s,e,l){const n=mins(e)-mins(s),ok=n>=10&&n<=480;
-  $(l).textContent=n>0?`${n>=60?(n/60|0)+'시간'+(n%60?' ':''):''}${n%60?n%60+'분':''}`:'';
-  $(e).setCustomValidity(ok||isNaN(n)?'':n>480?'한 일정은 8시간까지 넣을 수 있어요.':'끝나는 시간은 시작보다 10분 이상 뒤여야 해요.')}
+/* 개인용 앱에서는 끝이 시작보다 이르면 다음 날로 본다 */
+const dur=(s,e)=>{const n=mins(e)-mins(s);return ME&&n<=0?n+1440:n};
+function span(s,e,l){const n=dur(s,e),ok=n>=10&&n<=MX;
+  $(l).textContent=n>0?`${n>=60?(n/60|0)+'시간'+(n%60?' ':''):''}${n%60?n%60+'분':''}${mins(s)+n>H1?' · 다음 날':''}`:'';
+  $(e).setCustomValidity(ok||isNaN(n)?'':n>MX?`한 일정은 ${MX/60}시간까지 넣을 수 있어요.`:'끝나는 시간은 시작보다 10분 이상 뒤여야 해요.')}
 function setTime(p,t,len){const[s,e,l]=p;$(s).value=hm(t);$(e).value=hm((t+len)%1440);durs[s]=len;span(s,e,l)}
 const main=['ft','fe','fl'],row=i=>['dt'+i,'de'+i,'dl'+i];
-const read=([s,e])=>({t:mins(s),len:mins(e)-mins(s)});
+const read=([s,e])=>({t:mins(s),len:dur(s,e)});
 for(const p of[main,...W7.map(row)]){const[s,e,l]=p;
-  $(s).addEventListener('input',()=>{const a=mins(s);if(!isNaN(a))$(e).value=hm(Math.min(a+durs[s],1440)%1440);span(s,e,l)});
-  $(e).addEventListener('input',()=>{const n=mins(e)-mins(s);if(n>=10)durs[s]=n;span(s,e,l)})}
+  $(s).addEventListener('input',()=>{const a=mins(s);if(!isNaN(a))$(e).value=hm((ME?a+durs[s]:Math.min(a+durs[s],1440))%1440);span(s,e,l)});
+  $(e).addEventListener('input',()=>{const n=dur(s,e);if(n>=10&&n<=MX)durs[s]=n;span(s,e,l)})}
 let was=false,repSet=false,lastW=0,src=0;
 const copy7=(a,b)=>{const q=read(a);setTime(b,isNaN(q.t)?1080:q.t,q.len>0?q.len:60)};
 function rep(){
@@ -546,8 +564,8 @@ $('ed').addEventListener('input',look);$('ed').addEventListener('change',look);
 $('fk').addEventListener('change',()=>{tied=true;const s=kid($('fk').value),n=$('fn').value.trim();if(s&&(!n||n===before)){$('fn').value=s.nick;swatch()}before=s?.nick||'';look()});
 /* 새 일정에 전에 연결했던 이름을 쓰면 같은 학생으로 맞춰 둔다 */
 $('fn').addEventListener('input',()=>{if(!ed||ed.id||tied)return;const n=$('fn').value.trim(),w=n&&[...items.values()].reverse().find(v=>v.n===n&&v.sid&&kid(v.sid));$('fk').value=w?w.sid:'';look()});
-const lensOn=()=>{const n=mins('fe')-mins('ft');for(const b of $('lens').children)b.setAttribute('aria-pressed',+b.dataset.n===n)};
-for(const b of $('lens').children)b.onclick=()=>{const t=mins('ft');if(!isNaN(t)){setTime(main,t,Math.min(+b.dataset.n,H1-t));lensOn();look()}};
+const lensOn=()=>{const n=dur('ft','fe');for(const b of $('lens').children)b.setAttribute('aria-pressed',+b.dataset.n===n)};
+for(const b of $('lens').children)b.onclick=()=>{const t=mins('ft');if(!isNaN(t)){setTime(main,t,ME?+b.dataset.n:Math.min(+b.dataset.n,H1-t));lensOn();look()}};
 for(const i of['ft','fe'])$(i).addEventListener('input',lensOn);
 const hints=(id,f,more=[])=>$(id).replaceChildren(...[...new Set([...[...items.values()].map(v=>v[f]),...more])].filter(Boolean).slice(0,30).map(x=>{const o=document.createElement('option');o.value=x;return o}));
 
@@ -627,8 +645,8 @@ $('new').onclick=()=>{if(!ready)return;const n=ds(new Date),in7=n>=ds(wk)&&n<=ds
 const go=d=>{wk=d;sel.clear();render()};
 $('prev').onclick=()=>go(plus(wk,-7));$('next').onclick=()=>go(plus(wk,7));$('today').onclick=()=>go(monday(new Date));$('undo').onclick=back;
 $('copy').onclick=async()=>{let t='';
-  for(let i=0;i<7;i++){const d=plus(wk,i),a=on(ds(d)).map(x=>x[1]).sort((x,y)=>x.t-y.t);
-    if(a.length)t+=`${t?'\n':''}${d.getMonth()+1}/${d.getDate()}(${D[i]})\n`+a.map(v=>`${hm(v.t)}–${hm(v.t+v.len)} ${v.n}${v.s?' '+v.s:''} (${KN[v.k]})\n`).join('')}
+  for(let i=0;i<7;i++){const d=plus(wk,i),a=on(ds(d)).map(x=>x[1]).filter(v=>v.part!==2).sort((x,y)=>x.t-y.t);
+    if(a.length)t+=`${t?'\n':''}${d.getMonth()+1}/${d.getDate()}(${D[i]})\n`+a.map(v=>`${when(v)} ${v.n}${v.s?' '+v.s:''} (${KN[v.k]})\n`).join('')}
   if(!t)return say('이번 화면의 주에는 복사할 일정이 없어요.');
   try{await navigator.clipboard.writeText(t);say('이 주 일정을 복사했어요. 메모는 빠져 있어요.')}catch{say('브라우저가 복사를 막았어요.')}};
 
@@ -638,7 +656,7 @@ async function draw(){
   const days=Array.from({length:7},(_,i)=>{const d=plus(wk,i),L=lanes(on(ds(d)));return{d,L,n:Math.max(1,...L.map(x=>x.n))}});
   const all=days.flatMap(x=>x.L.map(y=>y.v));if(!all.length)return null;
   const a=Math.floor(Math.min(...all.map(v=>v.t))/60)*60,z=Math.ceil(Math.max(...all.map(v=>v.t+v.len))/60)*60;
-  const F=(w,s)=>`${w} ${s}px "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif`,txt='정규보충개인수업내 일정스케줄월화수목금토일0123456789:–'+all.map(v=>v.n+v.s).join('');
+  const F=(w,s)=>`${w} ${s}px "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif`,txt='정규보충개인수업내 일정스케줄강사월화수목금토일0123456789:–'+all.map(v=>v.n+v.s).join('');
   try{await Promise.race([Promise.all([400,600,800].map(w=>document.fonts.load(F(w,16),txt))),new Promise(r=>setTimeout(r,4000))])}catch{}
   const P=32,AX=56,top=136,HR=80,cw=days.map(x=>x.L.length?Math.max(136,x.n*(x.L.some(y=>y.v.len<30)?150:112)):96),W=P*2+AX+cw.reduce((s,x)=>s+x,0),H=top+(z-a)/60*HR+P+8;
   const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const g=cv.getContext('2d');g.scale(2,2);g.textBaseline='top';
@@ -646,7 +664,7 @@ async function draw(){
   const fit=(s,f,w)=>{g.font=f;if(g.measureText(s).width<=w)return s;while(s&&g.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'};
   const y=m=>top+(m-a)/60*HR,right=W-P;
   g.fillStyle=K('--paper');g.fillRect(0,0,W,H);
-  T(ME?'내 스케줄':'내 일정',P,28,F(800,30),K('--ink'));if(all.some(v=>v.k)){let lx=P+(ME?142:112);for(const k of[1,0]){g.beginPath();g.roundRect(lx,39,14,14,4);g.fillStyle=k?K('--rule-strong'):K('--ink');g.fill();g.strokeStyle=K('--ink');g.lineWidth=2;g.stroke();T(KN[k],lx+22,38,F(600,15),K('--ink'));lx+=70}}
+  T(SOLO||'내 일정',P,28,F(800,30),K('--ink'));if(all.some(v=>v.k)){let lx=P+(SOLO?142:112);for(const k of[1,0]){g.beginPath();g.roundRect(lx,39,14,14,4);g.fillStyle=k?K('--rule-strong'):K('--ink');g.fill();g.strokeStyle=K('--ink');g.lineWidth=2;g.stroke();T(KN[k],lx+22,38,F(600,15),K('--ink'));lx+=70}}
   T($('range').textContent,right,36,F(600,18),K('--muted'),'right');
   g.lineWidth=1;const line=(x1,y1,x2,y2,c)=>{g.strokeStyle=c;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
   for(let m=a;m<=z;m+=30){line(P+AX,y(m)+.5,right,y(m)+.5,m%60?K('--hover'):K('--rule'));if(!(m%60))T(hm(m),P+AX-10,y(m)-7,F(400,13),K('--muted'),'right')}
@@ -659,7 +677,7 @@ async function draw(){
       probe.className=v.k?'b reg':'b';probe.style.cssText=`position:fixed;visibility:hidden;border-left:1px solid var(--bar);${tint(v,cm)}`;const cs=getComputedStyle(probe),ink=cs.color;
       const bw=w/n-5,bx=x+k*w/n+3,by=y(v.t)+1,bh=v.len/60*HR-2;
       g.save();g.beginPath();g.roundRect(bx,by,bw,bh,Math.min(9,bh/2));g.fillStyle=cs.backgroundColor;g.fill();g.clip();g.fillStyle=cs.borderLeftColor;g.fillRect(bx,by,4,bh);
-      const small=v.len<40,pad=small?3:7,tx=bx+12,tw=bw-18,time=hm(v.t)+'–'+hm(v.t+v.len);
+      const small=v.len<40,pad=small?3:7,tx=bx+12,tw=bw-18,time=when(v);
       if(v.len<30)T(fit(v.n+' '+time,F(600,11),tw),tx,by+Math.max(0,(bh-12)/2),F(600,11),ink);
       else{T(fit(v.n,F(800,16),tw),tx,by+pad,F(800,16),ink);T(time,tx,by+pad+(small?17:20),F(400,14),ink);
         if(v.s&&v.len>=50)T(fit(v.s,F(400,14),tw),tx,by+pad+38,F(400,14),ink)}
@@ -700,7 +718,7 @@ $('bgo').onclick=async()=>{const L=chosen().map(([i,v])=>{const o=items.get(i);r
 
 /* 저장이 끝나지 않았으면 물어보고 닫는다 */
 $('exit').onclick=async()=>{for(let i=0;jobs.size&&i<30;i++)await new Promise(r=>setTimeout(r,100));
-  if(jobs.size&&!confirm('아직 저장하지 못한 일정이 있어요. 그래도 닫을까요?'))return;if(ME&&!confirm('로그아웃할까요? 이 브라우저의 아페라도 함께 로그아웃돼요.'))return;db?.close()};
+  if(jobs.size&&!confirm('아직 저장하지 못한 일정이 있어요. 그래도 닫을까요?'))return;if(SOLO&&!confirm('로그아웃할까요? 이 브라우저의 아페라도 함께 로그아웃돼요.'))return;db?.close()};
 (parent===self?self:parent).addEventListener('beforeunload',warn);
 function warn(e){if(jobs.size)e.preventDefault()}
 addEventListener('pagehide',()=>parent.removeEventListener('beforeunload',warn));
