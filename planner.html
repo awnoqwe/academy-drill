@@ -194,9 +194,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border
 <script>
 {
 const $=i=>document.getElementById(i),C='2563eb dc2626 15803d facc15 7c3aed f97316 22d3ee ec4899 a3e635 92400e 0f766e c4b5fd a21caf 7dd3fc fda4af 1e3a8a 6ee7b7 881337 94a3b8 4d7c0f fdba74 e5e7eb 818cf8 475569'.split(' '),WHITE=[0,1,2,4,9,10,12,15,17,19,23],N=C.length,paint=c=>`--c:#${C[c]};--t:${WHITE.includes(c)?'#fff':'#14131a'}`,D='월화수목금토일';
-/* 개인용 앱: 분류마다 색이 정해져 있고, 아침 6시부터 보인다 */
+/* 개인용 앱: 분류마다 색이 정해져 있고, 하루 24시간을 다 보여 준다 */
 const ME=parent!==self&&parent.PLAN?.me===true,CATS={공부:0,개발:4,운동:5,약속:7,휴식:6,기타:18},key=v=>ME?v.s:v.n;
-const H0=ME?360:480,H1=1440,STEP=10;
+const H0=ME?0:480,H1=1440,STEP=10;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const p2=n=>String(n).padStart(2,'0'),hm=m=>p2(m/60|0)+':'+p2(m%60);
 const ds=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
@@ -221,10 +221,10 @@ const TIE={ok:' · 학생 화면에 보여요',lost:' · 연결된 학생을 찾
 /* 반복 일정은 문서 하나이고, 화면에는 "id@날짜"로 펼쳐 보인다. x는 건너뛰는 날짜, u는 마지막 날짜 */
 const KN=ME?['개인','수업']:['보충','정규'],shown=[true,true,true];let kind=0;
 /* 아페라 시간표에서 온 내 수업. 보기만 하고 여기서는 고치지 않는다 */
-const AP='--c:#15803d;--t:#fff',tint=(v,m)=>v.ap?AP:paint(m.get(key(v)));
+const AP='--c:#15803d;--t:#fff',tint=(v,m)=>v.ap?(v.c>=0?paint(v.c):AP):paint(m.get(key(v)));
 /* 개인용 앱에서는 강사용 '내 일정'의 수업도 함께 보여 준다 */
-let taught=[];const teach=k=>taught.filter(v=>v.r?runs(v,k):v.d===k).map(v=>({...v,s:[v.s,v.k?'':'보충'].filter(Boolean).join(' ')}));
-const lessons=k=>[...(db?.day(k)||[]),...teach(k)].map((x,i)=>{const t=clamp(x.t,H0,H1-10);return['ap:'+k+':'+i,{n:x.n,s:x.s,m:x.m,w:x.w||'',d:k,t,len:clamp(x.t+x.len,t+10,H1)-t,k:1,ap:true}]});
+let taught=[],hue=new Map;const teach=k=>taught.map(x=>x[1]).filter(v=>v.r?runs(v,k):v.d===k).map(v=>({...v,c:hue.get(v.n),s:[v.s,v.k?'':'보충'].filter(Boolean).join(' ')}));
+const lessons=k=>[...(db?.day(k)||[]),...teach(k)].map((x,i)=>{const t=clamp(x.t,H0,H1-10);return['ap:'+k+':'+i,{n:x.n,s:x.s,m:x.m,w:x.w||'',c:x.c,d:k,t,len:clamp(x.t+x.len,t+10,H1)-t,k:1,ap:true}]});
 const at=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
 const gap=(a,b)=>Math.round((at(b)-at(a))/864e5),move=(k,n)=>ds(plus(at(k),n));
 const runs=(v,k)=>k>=v.d&&(!v.u||k<=v.u)&&!v.x.includes(k)&&gap(v.d,k)%7===0;
@@ -279,7 +279,8 @@ function change(list,log=true){
 function back(){const u=undo.pop();if(u)change(u,false)}
 /* 학생마다 색 하나: 저장된 색을 먼저 쓰고, 겹치면 남는 색을 준다 */
 const free=m=>{const u=[...m.values()];for(let c=0;c<N;c++)if(!u.includes(c))return c;return m.size%N};
-function colours(){if(ME)return new Map(Object.entries(CATS));const m=new Map,u=new Set,a=[...items].sort((x,y)=>x[0]<y[0]?-1:1).map(x=>x[1]);
+const colours=()=>ME?new Map(Object.entries(CATS)):hues(items);
+function hues(I){const m=new Map,u=new Set,a=[...I].sort((x,y)=>x[0]<y[0]?-1:1).map(x=>x[1]);
   for(const v of a)if(!m.has(v.n)&&!u.has(v.c)){m.set(v.n,v.c);u.add(v.c)}
   for(const v of a)if(!m.has(v.n))m.set(v.n,free(m));return m}
 const colour=n=>{const m=colours();return m.get(n)??free(m)};
@@ -706,12 +707,12 @@ addEventListener('pagehide',()=>parent.removeEventListener('beforeunload',warn))
 
 /* 다른 기기에서 고친 것은 1분마다, 그리고 창으로 돌아올 때 받는다. 내가 고치는 중이면 다음 차례로 미룬다 */
 let pulling=false;
-/* 수업의 과목·종류는 개인 분류로 바꾸지 않고 그대로 읽는다 */
-const teacher=x=>({...clean(x),s:String(x.s??'')});
+/* 수업의 과목·색은 개인 분류로 바꾸지 않고 '내 일정' 그대로 읽는다 */
+const teacher=x=>({...clean(x),s:String(x.s??''),c:clamp(Number(x.c)|0,0,N-1)});
 async function pull(){
   if(pulling||jobs.size||(drag&&ready))return;pulling=true;const n=writes;
   try{const rows=await db.load();
-    taught=(db.taught?.()||[]).map(([,v])=>teacher(v)).filter(v=>v.d);
+    taught=(db.taught?.()||[]).map(([i,v])=>[i,teacher(v)]).filter(x=>x[1].d);hue=hues(taught);
     if(!ready||(n===writes&&!jobs.size)){items=new Map(rows.map(([i,v])=>[i,clean(v)]));
       if(ready)render();else{ready=true;$('wrap').classList.remove('wait');say('');render();$('wrap').scrollLeft=(document.querySelector('.hd.now')?.offsetLeft||0)-52;if(db.hint())say(db.hint())}}
   }catch{if(!ready){say('일정을 불러오지 못했어요. 5초 뒤 다시 해 볼게요.');setTimeout(pull,5000)}}
@@ -719,7 +720,7 @@ async function pull(){
 }
 db=parent!==self&&parent.PLAN||null;
 if(!db)location.replace('./');
-else{render();$('wrap').scrollTop=72*(ME?3:5);say('불러오는 중…');pull();
+else{render();$('wrap').scrollTop=72*(ME?8:5);say('불러오는 중…');pull();
   setInterval(()=>{if(ready&&!document.hidden){render();pull()}},60000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready)pull()})}
 }
