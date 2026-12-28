@@ -1,4 +1,4 @@
-// 아페라 푸시 서버: 일정(학생) · 시간표(학생+학부모) · 알림장(학부모)
+// 아페라 푸시 서버: 일정(학생) · 시간표(학생+학부모) · 알림장(학부모) · 카드 쪽지 시험(학생)
 // 학원 구성원(원장·선생님)이나 운영자만 보낼 수 있고, 보낸 사람이 속한 학원의 것만 보낸다.
 import {createClient} from 'npm:@supabase/supabase-js@2.49.4';
 import webpush from 'npm:web-push@3.6.7';
@@ -39,7 +39,7 @@ Deno.serve(async(req)=>{
    if(!Array.isArray(body.eventIds)||body.eventIds.length<1||body.eventIds.length>100||!body.eventIds.every(uuid))return response({error:'invalid_events'},400);
    body={action:'push',kind:'event',ids:body.eventIds};
   }
-  if(body.action!=='push'||!['event','timetable','notice'].includes(body.kind)||!Array.isArray(body.ids)||body.ids.length<1||body.ids.length>100||!body.ids.every(uuid))return response({error:'invalid_request'},400);
+  if(body.action!=='push'||!['event','timetable','notice','quiz'].includes(body.kind)||!Array.isArray(body.ids)||body.ids.length<1||body.ids.length>100||!body.ids.every(uuid))return response({error:'invalid_request'},400);
   const ids=[...new Set(body.ids as string[])];
   const targets:{message:string,students:string[],toStudents:boolean,toParents:boolean,title:string,text:string,view:string}[]=[];
   if(body.kind==='event'){
@@ -61,6 +61,11 @@ Deno.serve(async(req)=>{
    for(const n of data){ if(!await canSend(uid,n.academy_id))return response({error:'forbidden'},403);
     const r=await admin.from('notice_recipients').select('student_id').eq('notice_id',n.id);if(r.error)throw r.error;
     targets.push({message:'notice:'+n.id,students:r.data.map(x=>x.student_id),toStudents:false,toParents:true,title:'아페라 · 알림장',text:n.title,view:'parent'}); }
+  }
+  if(body.kind==='quiz'){
+   const {data,error}=await admin.from('card_quizzes').select('id,academy_id,student_id,items').in('id',ids).is('done_at',null);if(error)throw error;
+   for(const q of data){ if(!await canSend(uid,q.academy_id))return response({error:'forbidden'},403);
+    targets.push({message:'quiz:'+q.id,students:[q.student_id],toStudents:true,toParents:false,title:'아페라 · 쪽지 시험',text:`카드 ${q.items.length}문제가 왔어요. 눌러서 바로 풀어 보세요.`,view:'quiz'}); }
   }
   if(!targets.length)return response({error:'not_found'},404);
   for(const t of targets){
