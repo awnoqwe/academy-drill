@@ -383,6 +383,7 @@ button.row:hover{background:var(--hover)}
 .gbars b{font-family:var(--f-mono);font-size:10.5px;font-weight:600;color:var(--muted);line-height:1}
 .gbars i{display:block;width:100%;background:var(--omr);border-radius:2px 2px 0 0;min-height:2px}
 .gbars i.z{background:var(--track)}
+.gbars i.cr{background:color-mix(in srgb,var(--omr) 35%,var(--track))}.gbars b em{font-style:normal;font-weight:500}
 .gbarl{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;font-size:10px;color:var(--faint);text-align:center;font-family:var(--f-mono)}
 .gsum{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .gsum b{color:var(--ink);font-family:var(--f-mono);font-weight:600}
@@ -3410,28 +3411,29 @@ function actSection(s){
   const W=26, now=new Date(), today=dkey(now), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const dow=(t0.getDay()+6)%7; // 월=0
   const start=new Date(t0.getTime()-(dow+7*(W-1))*DAY);
+  const crm=studyMap(s.cards,'_cr'), cr=k=>+crm[k]||0, crTxt=k=>cr(k)?` · 몰아보기 ${cr(k)}번`:'';
   const lvl=n=>!n?0:n<20?1:n<50?2:3, kor=k=>{ const [y,m,d]=k.split('-'); return `${+m}월 ${+d}일(${'일월화수목금토'[new Date(+y,m-1,+d).getDay()]})`; };
   const mons=[], cells=[]; let pm=-1;
   for(let w=0;w<W;w++){ const mon=new Date(start.getTime()+w*7*DAY); const m=mon.getMonth(); mons.push(m!==pm&&(w===0||mon.getDate()<=7)?`<span>${m+1}월</span>`:'<span></span>'); pm=m;
     for(let r=0;r<7;r++){ const d=new Date(start.getTime()+(w*7+r)*DAY), k=dkey(d); if(d>t0){ cells.push('<i class="gd fut"></i>'); continue; }
-      const n=A.flash[k]||0, on=A.seen.has(k)||n>0, cls=n?'f'+lvl(n):on?'on':'';
-      const info=`${kor(k)} · ${on?'접속':'접속 없음'}${n?` · 카드 ${n}장`:''}`;
+      const n=A.flash[k]||0, on=A.seen.has(k)||n>0||cr(k)>0, cls=n?'f'+lvl(n):on?'on':'';
+      const info=`${kor(k)} · ${on?'접속':'접속 없음'}${n?` · 카드 ${n}장`:''}${crTxt(k)}`;
       cells.push(`<i class="gd ${cls}${k===today?' today':''}${k===S.gsel?' sel':''}" data-gk="${k}" data-gi="${esc(info)}" title="${esc(info)}"></i>`); } }
   const days=(n,fn)=>{ let c=0; for(let i=0;i<n;i++){ const k=dkey(t0.getTime()-i*DAY); if(fn(k)) c++; } return c; };
   const sum=(n,fn)=>{ let c=0; for(let i=0;i<n;i++){ c+=fn(dkey(t0.getTime()-i*DAY)); } return c; };
   const seen7=days(7,k=>A.seen.has(k)||A.flash[k]), seen30=days(30,k=>A.seen.has(k)||A.flash[k]);
-  const f7=sum(7,k=>A.flash[k]||0), f30=sum(30,k=>A.flash[k]||0), fd7=days(7,k=>A.flash[k]), fd30=days(30,k=>A.flash[k]);
+  const f7=sum(7,k=>A.flash[k]||0), f30=sum(30,k=>A.flash[k]||0), fd7=days(7,k=>A.flash[k]), fd30=days(30,k=>A.flash[k]), c7=sum(7,cr), c30=sum(30,cr);
   let streak=0; for(let i=A.flash[today]?0:1;;i++){ if(A.flash[dkey(t0.getTime()-i*DAY)]) streak++; else break; }
   const seenK=k=>A.seen.has(k)||A.flash[k]; let inRow=0; for(let i=seenK(today)?0:1;i<400;i++){ if(seenK(dkey(t0.getTime()-i*DAY))) inRow++; else break; }
-  const last14=[...Array(14)].map((_,i)=>{ const k=dkey(t0.getTime()-(13-i)*DAY); return {k, n:A.flash[k]||0, d:new Date(t0.getTime()-(13-i)*DAY)}; }), mx=Math.max(1,...last14.map(x=>x.n));
+  const last14=[...Array(14)].map((_,i)=>{ const k=dkey(t0.getTime()-(13-i)*DAY); return {k, n:A.flash[k]||0, c:cr(k), d:new Date(t0.getTime()-(13-i)*DAY)}; }), mx=Math.max(1,...last14.map(x=>x.n+x.c));
   return `<section style="display:flex;flex-direction:column;gap:10px"><div class="ghead">${head}<span class="mono">${inRow}일 연속 접속</span></div>
     <div class="grass" style="--w:${W}"><span></span><div class="gmon">${mons.join('')}</div>
       <div class="gdays"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div><div class="gcells">${cells.join('')}</div></div>
-    <p class="gpick" id="gPick" aria-live="polite">${(()=>{ const k=S.gsel&&S.gsel<=today?S.gsel:today, n=A.flash[k]||0, on=A.seen.has(k)||n>0; return `${kor(k)}${k===today?' · 오늘':''} · ${on?'접속':'접속 없음'}${n?` · 카드 ${n}장`:''}`; })()} <span class="dim">· 칸을 누르면 그날 기록이 보여요</span></p>
+    <p class="gpick" id="gPick" aria-live="polite">${(()=>{ const k=S.gsel&&S.gsel<=today?S.gsel:today, n=A.flash[k]||0, on=A.seen.has(k)||n>0||cr(k)>0; return `${kor(k)}${k===today?' · 오늘':''} · ${on?'접속':'접속 없음'}${n?` · 카드 ${n}장`:''}${crTxt(k)}`; })()} <span class="dim">· 칸을 누르면 그날 기록이 보여요</span></p>
     <div class="glegend"><span><i class="gd"></i>없음</span><span><i class="gd on"></i>접속</span><span><i class="gd f1"></i>카드 1~19장</span><span><i class="gd f2"></i>20~49장</span><span><i class="gd f3"></i>50장 이상</span></div>
-    <div class="gsum"><span>접속 최근 7일 <b class="${seen7===0?'hot':''}">${seen7}</b>일 · 30일 <b>${seen30}</b>일</span><span>카드 최근 7일 <b>${f7}</b>장${fd7?` · 복습한 날 하루 평균 <b>${Math.round(f7/fd7)}</b>장`:''}</span><span>30일 <b>${f30}</b>장${fd30?` · 하루 평균 <b>${Math.round(f30/fd30)}</b>장`:''}</span><span>연속 복습 <b class="${streak>=7?'hot':''}">${streak}</b>일</span></div>
-    <span class="label">최근 14일 · 하루 카드 복습 수</span>
-    <div class="gbars">${last14.map(x=>`<div title="${kor(x.k)} · ${x.n}장"><b>${x.n||''}</b><i class="${x.n?'':'z'}" style="height:${x.n?Math.max(6,Math.round(x.n/mx*44)):2}px"></i></div>`).join('')}</div>
+    <div class="gsum"><span>접속 최근 7일 <b class="${seen7===0?'hot':''}">${seen7}</b>일 · 30일 <b>${seen30}</b>일</span><span>카드 최근 7일 <b>${f7}</b>장${fd7?` · 복습한 날 하루 평균 <b>${Math.round(f7/fd7)}</b>장`:''}</span><span>30일 <b>${f30}</b>장${fd30?` · 하루 평균 <b>${Math.round(f30/fd30)}</b>장`:''}</span><span>연속 복습 <b class="${streak>=7?'hot':''}">${streak}</b>일</span><span>몰아보기 최근 7일 <b>${c7}</b>번 · 30일 <b>${c30}</b>번</span></div>
+    <span class="label">최근 14일 · 하루 카드 복습 수${last14.some(x=>x.c)?' (+ 몰아보기)':''}</span>
+    <div class="gbars">${last14.map(x=>`<div title="${kor(x.k)} · ${x.n}장${crTxt(x.k)}"><b>${x.n||''}${x.c?`<em>+${x.c}</em>`:''}</b>${x.c?`<i class="cr" style="height:${Math.max(4,Math.round(x.c/mx*40))}px"></i>`:''}${x.n||!x.c?`<i class="${x.n?'':'z'}" style="height:${x.n?Math.max(6,Math.round(x.n/mx*(x.c?40:44))):2}px"></i>`:''}</div>`).join('')}</div>
     <div class="gbarl">${last14.map(x=>`<span>${x.d.getDate()===1||x===last14[0]?`<b>${x.d.getMonth()+1}/</b>`:''}${x.d.getDate()}<br><small>${'일월화수목금토'[x.d.getDay()]}</small></span>`).join('')}</div>
   </section>`;
 }
@@ -6297,6 +6299,7 @@ function bindDrill(){
    학생 기록(students.cards)에 날짜별로 쌓는다(35일치). 서버 설정 없이 학생·선생님·학부모 화면이 모두 읽는다.
    _sec: {날짜: 드릴 초}  · 드릴은 문제가 나온 때부터 답할 때까지(한 문제 최대 3분)
    _fl:  {날짜: [카드 답한 수, 빠르게 넘긴 수, 카드 초]} · 카드는 앞면이 나온 때부터 버튼을 누를 때까지(한 장 최대 2분)
+   _cr:  {날짜: 몰아보기로 답한 횟수} · 복습 기록(flash_logs)에 안 남는 몰아보기만 따로 센다. 접속 잔디와 맞추려고 자정 기준 날짜를 쓴다
    빠르게 넘김: '알맞음·쉬움'을 눌렀는데 앞면을 1.2초도 안 보고 정답을 열었거나, 정답을 열고 0.7초 안에 누른 경우 */
 const studyMap=(cards,key)=>{ const m=cards&&cards[key]; return m&&typeof m==='object'&&!Array.isArray(m)?m:{}; };
 function studyAdd(key, upd){ if(!S.me) return; const m=studyMap(S.me.cards,key), d=dayKey(); m[d]=upd(m[d]); Object.keys(m).sort().slice(0,-35).forEach(k=>delete m[k]); S.me.cards[key]=m; }
@@ -6308,8 +6311,12 @@ function flTrack(f, rating){
   const now=Date.now(), el=Math.min(120000, now-(f.t0||now)), front=f.tShow?f.tShow-f.t0:el, back=f.tShow?now-f.tShow:0;
   const fast = rating>=3 && (front<1200 || back<700);
   studyAdd('_fl', v=>{ const a=Array.isArray(v)?v:[0,0,0]; return [(+a[0]||0)+1, (+a[1]||0)+(fast?1:0), Math.round(((+a[2]||0)+el/1000)*10)/10]; });
+  if(f.mode==='cram' && S.me){ const m=studyMap(S.me.cards,'_cr'), d=dkey(now); m[d]=(+m[d]||0)+1; Object.keys(m).sort().slice(0,-35).forEach(k=>delete m[k]); S.me.cards._cr=m; }
   f.uns=(f.uns||0)+1; if(f.uns>=5){ f.uns=0; persist(); }
 }
+// 5번을 못 채우고 그만두거나 앱을 내려도 센 횟수가 사라지지 않게 저장한다
+function flTrackSave(){ const f=S.fl; if(S.me && f?.uns){ f.uns=0; persist(); } }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') flTrackSave(); });
 const recordBeforeTime = record;
 record = function(out){ if(S.me&&S.qT0){ const sec=Math.min(180,(Date.now()-S.qT0)/1000); studyAdd('_sec', v=>Math.round(((+v||0)+sec)*10)/10); } S.qT0=null; recordBeforeTime(out); };
 // 학생 홈: 오늘·최근 7일 공부 시간
