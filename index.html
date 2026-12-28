@@ -613,6 +613,8 @@ body{background:var(--paper)}
 .study-sec .lg{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px}
 .fast-warn{margin:0;border-left:3px solid var(--bad);padding:4px 0 4px 12px;font-size:14px;color:var(--ink)}
 .fast-warn b,.study-sec p b{color:var(--bad)}
+.ev-list{border-top:1px solid var(--rule)}.ev-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--rule)}
+.ev-row b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}.ev-row small{font-size:13px;color:var(--muted)}.ev-row em{font-style:normal;font-size:13px;font-weight:700;color:var(--muted);text-align:right}.ev-row.bad b,.ev-row.bad em{color:var(--bad)}
 .ev-run{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:12px 0;font:inherit;color:var(--ink);cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
 .ev-run b{font-weight:700}.ev-run small{grid-column:1/-1;font-size:13px;color:var(--muted)}
 .ev-cards{margin:0;padding:8px 0 12px;list-style:none;font-size:14px}
@@ -6313,13 +6315,12 @@ vFlashHome = () => studyLine() + vFlashHomeBeforeTime();
 function studySection(s){
   const c=s.cards||{}, d7=studyDays(7), t=studySum(c,[dayKey()]), w=studySum(c,d7), m=studySum(c,studyDays(30));
   const per=d7.slice().reverse().map(d=>({d, x:studyDay(c,d)})), max=Math.max(60,...per.map(p=>p.x.drill+p.x.flash));
-  const pct=w.n?Math.round(w.fast/w.n*100):0, warn=w.n>=20&&pct>=30;
+
   return `<section class="study-sec"><span class="label">공부 시간</span>
     <section class="stats"><div class="stat"><b>${fmtDur(t.drill+t.flash)}</b><small>오늘</small></div><div class="stat"><b>${fmtDur(w.drill+w.flash)}</b><small>최근 7일</small></div><div class="stat"><b>${fmtDur(m.drill+m.flash)}</b><small>30일</small></div></section>
     <div class="weekbars" role="img" aria-label="최근 7일 공부 시간">${per.map(p=>{ const a=p.x.drill, b=p.x.flash; return `<span title="${p.d} · 드릴 ${fmtDur(a)} · 카드 ${fmtDur(b)}"><i><em style="height:${(a/max*100).toFixed(1)}%"></em><em class="fl" style="height:${(b/max*100).toFixed(1)}%"></em></i>${'일월화수목금토'[new Date(p.d+'T12:00').getDay()]}</span>`; }).join('')}</div>
     <p class="note"><i class="lg"></i>드릴 ${fmtDur(w.drill)} · <i class="lg fl"></i>카드 ${fmtDur(w.flash)} (최근 7일) · 문제가 나온 때부터 답할 때까지만 재요(한 번에 최대 2~3분)</p>
-    <span class="label">카드 빠르게 넘김 · 최근 7일</span>
-    <p class="${warn?'fast-warn':'note'}">${w.n?`답한 ${w.n}번 중 <b>${w.fast}번(${pct}%)</b>은 앞면을 거의 안 보고 정답을 열었거나, 정답을 보자마자 '알맞음·쉬움'을 눌렀어요.${warn?' 떠올리지 않고 넘기고 있을 수 있어요. 쪽지 시험으로 확인해 보세요.':''}`:'최근 7일 카드 기록이 없어요.'}</p>
+
     <button class="btn alt" data-qz="start">쪽지 시험 · '익혔다'고 한 카드에서 10문제</button>
   </section>`;
 }
@@ -6443,6 +6444,17 @@ document.addEventListener('click', e=>{ const b=e.target.closest?.('[data-hwfor]
    빨리 넘김: 앞면이 나온 때부터 2초 안에 '알맞음·쉬움'. 10분 뒤 다시 나온 카드(learn·relearn)는 빨라도 당연하므로 세지 않는다.
    몰아 넘김: 빨리 넘김이 10장 이상 이어진 구간. 다른 카드가 끼거나 1분 넘게 쉬면 끊는다. */
 const EV_DAYS=30, EV_MS=2000, EV_RUN=10;
+// 의심 기준. 비율은 늘 숫자로 보여 주고, 기준에 들면 '의심'을 붙인다. min보다 기록이 적으면 비율만 보여 주고 판단하지 않는다.
+const EV_RULE={fast:{lim:30, min:50}, again:{lim:1, min:50}, easy:{lim:70, min:30}, streak:{lim:100}};
+function evChecks(E){
+  const pc=(a,b)=>parseFloat(evPct(a,b)), R=EV_RULE, few=(n,k)=>n<R[k].min;
+  return [
+    {name:`2초 안에 '알맞음·쉬움'을 누른 비율`, val:evPct(E.fast,E.n), sub:`${E.n}번 중 ${E.fast}번`, rule:`${R.fast.lim}% 이상`, few:few(E.n,'fast'), bad:pc(E.fast,E.n)>=R.fast.lim},
+    {name:`복습에서 '다시'를 누른 비율`, val:evPct(E.again,E.rv), sub:`${E.rv}번 중 ${E.again}번`, rule:`${R.again.lim}% 미만`, few:few(E.rv,'again'), bad:pc(E.again,E.rv)<R.again.lim},
+    {name:`새 카드에서 바로 '쉬움'을 누른 비율`, val:evPct(E.nwEasy,E.nw), sub:`${E.nw}장 중 ${E.nwEasy}장`, rule:`${R.easy.lim}% 이상`, few:few(E.nw,'easy'), bad:pc(E.nwEasy,E.nw)>=R.easy.lim},
+    {name:`'다시' 없이 가장 길게 이어진 횟수`, val:`${E.streak}번`, sub:'10분 넘게 쉬면 끊어서 세요', rule:`${R.streak.lim}번 이상`, few:false, bad:E.streak>=R.streak.lim}
+  ].map(x=>({...x, bad:x.bad&&!x.few}));
+}
 Object.assign(API, {
   async cardLogs(id){
     const since=Date.now()-EV_DAYS*DAY;
@@ -6456,8 +6468,10 @@ function evCalc(logs){
   const L=logs.filter(l=>l.kind==='new'||l.kind==='review').sort((a,b)=>a.at-b.at), fast=l=>l.rating>=3&&l.elapsed_ms<EV_MS;
   const runs=[]; let cur=[]; const end=()=>{ if(cur.length>=EV_RUN) runs.push(cur); cur=[]; };
   L.forEach(l=>{ if(!fast(l)) return end(); if(cur.length&&l.at-cur.at(-1).at>60000) end(); cur.push(l); }); end();
+  // '다시' 없이 이어진 횟수는 10분 뒤 다시 나온 카드까지 모두 센다
+  let streak=0, k=0, prev=0; logs.slice().sort((a,b)=>a.at-b.at).forEach(l=>{ k = l.rating===1 ? 0 : (l.at-prev>600000 ? 1 : k+1); prev=l.at; streak=Math.max(streak,k); });
   const nw=L.filter(l=>l.kind==='new'), rv=L.filter(l=>l.kind==='review'), F=L.filter(fast);
-  return {n:L.length, fast:F.length, cards:[...new Set(F.map(l=>l.card_id))], nw:nw.length, nwFast:nw.filter(fast).length, rv:rv.length, again:rv.filter(l=>l.rating===1).length,
+  return {streak, nwEasy:nw.filter(l=>l.rating===4).length, n:L.length, fast:F.length, cards:[...new Set(F.map(l=>l.card_id))], nw:nw.length, nwFast:nw.filter(fast).length, rv:rv.length, again:rv.filter(l=>l.rating===1).length,
     runs:runs.map(r=>({at:r[0].at, n:r.length, sec:r.reduce((a,l)=>a+l.elapsed_ms,0)/1000, logs:r})).sort((a,b)=>b.n-a.n), inRuns:runs.reduce((a,r)=>a+r.length,0)};
 }
 function evLoad(id){
@@ -6480,14 +6494,13 @@ function evSection(s){
   const peer=Object.entries(S.fa?.stats?.students||{}).filter(([id,x])=>id!==s.id&&x.review30>=100).map(([,x])=>1-x.kept30/x.review30).sort((a,b)=>a-b), mid=peer.length>=3?peer[peer.length>>1]:null;
   const byId=new Map((S.fa?.cards||[]).map(c=>[c.id,c])), runs=E.all?E.runs:E.runs.slice(0,5);
   return wrap(`
-    <section class="stats"><div class="stat"><b>${evPct(E.fast,E.n)}</b><small>2초 안에 넘김</small></div><div class="stat"><b>${E.runs.length}<small>번</small></b><small>몰아 넘김</small></div><div class="stat"><b>${evPct(E.again,E.rv)}</b><small>복습 '다시'</small></div></section>
-    <p class="note">카드 ${E.n}번 중 ${E.fast}번을 앞면이 나온 지 2초 안에 '알맞음·쉬움'으로 넘겼어요.${E.nwFast?` 그중 ${E.nwFast}번은 처음 보는 새 카드예요(새 카드 ${E.nw}장 중).`:''}</p>
-    <p class="note">복습 ${E.rv}번 중 '다시'는 ${E.again}번이에요.${mid!==null?` 다른 학생 가운데값은 ${Math.round(mid*1000)/10}%예요.`:''}</p>
+    <div class="ev-list">${evChecks(E).map(x=>`<div class="ev-row${x.bad?' bad':''}"><span>${x.name}</span><b>${x.val}</b><small>${x.sub} · 의심 기준 ${x.rule}</small><em>${x.bad?'의심':x.few?'기록 적음':''}</em></div>`).join('')}</div>
+    ${mid!==null?`<p class="note">복습 '다시' 비율의 다른 학생 가운데값은 ${Math.round(mid*1000)/10}%예요.</p>`:''}
     ${E.runs.length?`<span class="label">몰아 넘긴 구간 · ${EV_RUN}장 이상 이어서 2초 안에 넘김</span><div>${runs.map(r=>{ const k=String(r.at), on=E.open===k; return `<button class="ev-run" data-ev="run" data-k="${k}" aria-expanded="${on}"><span>${evWhen(r.at)}</span><b>${r.n}장을 ${evSec(r.sec)}에</b><small>한 장 평균 ${(r.sec/r.n).toFixed(1)}초 · 모두 '알맞음·쉬움' · ${on?'접기':'카드 보기'}</small></button>${on?`<ol class="ev-cards">${r.logs.map(l=>`<li><span>${esc((byId.get(l.card_id)?.front||'지워진 카드').split('\n')[0])}</span><span>${(l.elapsed_ms/1000).toFixed(1)}초${l.kind==='new'?' · 새 카드':''}</span></li>`).join('')}</ol>`:''}`; }).join('')}</div>
       ${E.runs.length>5?`<button class="linkbtn" data-ev="all">${E.all?'5개만 보기':`${E.runs.length}개 모두 보기`}</button>`:''}`:`<p class="note">몰아 넘긴 구간은 없어요.</p>`}
     ${E.cards.length?`<button class="btn alt" data-ev="quiz">쪽지 시험 · 빨리 넘긴 카드 ${E.cards.length}장에서 10문제</button>`:''}
     ${E.noted?'<p class="schedule-success">상담 노트에 남겼어요.</p>':'<button class="linkbtn" data-ev="note">상담 노트에 남기기</button>'}
-    <p class="note dim">잘 아는 카드는 빨리 넘길 수도 있어요. 빨리 넘긴 카드로 쪽지 시험을 봐서 실제로 외웠는지 확인해 보세요.</p>`);
+    <p class="note dim">의심은 확인해 볼 학생을 찾는 표시예요. 잘 외운 학생도 걸릴 수 있어요. 빨리 넘긴 카드로 쪽지 시험을 봐서 실제로 외웠는지 확인해 보세요.</p>`);
 }
 document.addEventListener('click', async e=>{
   const b=e.target.closest?.('[data-ev]'), E=S.ev; if(!b||S.screen!=='adminStudent'||!E||E.id!==S.view) return;
@@ -6497,7 +6510,7 @@ document.addEventListener('click', async e=>{
   if(a==='all'){ E.all=!E.all; return render(); }
   if(a==='quiz'){ qzStart(s, E.cards); window.scrollTo(0,0); return; }
   if(a==='note'){ const r=E.runs[0]; b.disabled=true;
-    try{ await API.noteAppend(s.id, `${fmtDate(Date.now())} 카드 넘김(최근 ${EV_DAYS}일): 2초 안에 넘김 ${E.fast}/${E.n}번(${evPct(E.fast,E.n)}) · 몰아 넘김 ${E.runs.length}번${r?` · 가장 긴 구간 ${evWhen(r.at)} ${r.n}장을 ${evSec(r.sec)}에`:''} · 복습 '다시' ${E.again}/${E.rv}번`); E.noted=true; }
+    try{ await API.noteAppend(s.id, `${fmtDate(Date.now())} 카드 넘김(최근 ${EV_DAYS}일): 2초 안에 넘김 ${E.fast}/${E.n}번(${evPct(E.fast,E.n)}) · 몰아 넘김 ${E.runs.length}번${r?` · 가장 긴 구간 ${evWhen(r.at)} ${r.n}장을 ${evSec(r.sec)}에`:''} · 복습 '다시' ${E.again}/${E.rv}번 · 새 카드 '쉬움' ${E.nwEasy}/${E.nw}장 · '다시' 없이 ${E.streak}번 연속${(n=>n?` · 의심 ${n}개`:'')(evChecks(E).filter(x=>x.bad).length)}`); E.noted=true; }
     catch(err){ b.disabled=false; b.textContent='저장 실패 · 다시'; return; }
     if(S.ev===E) render(); }
 });
