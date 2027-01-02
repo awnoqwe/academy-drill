@@ -1995,7 +1995,7 @@ const enterResult = data => (!data.status && data.student) || data.status==='ok'
 // 개인정보 동의서 판. 문구를 바꾸면 SQL의 apera_consent_ver()와 함께 올린다 → 모든 학생이 다시 동의.
 const CONSENT_VER = 1, CONSENT_DATE = '2026년 11월 6일';
 // 처리방침에 적히는 앱 운영자(수탁자) 이름
-const PRIVACY_OPERATOR = '아페라 운영자(모노클 소프트웨어)';
+const PRIVACY_OPERATOR = '아페라 운영자 래플린(RAPPLIN)';
 const phoneDigits = p => String(p||'').replace(/\D/g,'');
 const phoneFmt = d => d.length===11 ? d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7) : d.startsWith('02') ? d.slice(0,2)+'-'+d.slice(2,6)+'-'+d.slice(6) : d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6);
 
